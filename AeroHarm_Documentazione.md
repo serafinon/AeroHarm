@@ -20,6 +20,14 @@ Il caso d'uso di partenza: improvvisare su un giro di blues con una voce che
 armonizza per seconde, dove la qualità dell'intervallo cambia da sola a ogni
 accordo.
 
+Sulla stessa architettura girano altri due effetti. Un **arpeggiatore**: la nota
+suonata dice solo da dove partire, e l'arpeggio sale sulle note dell'accordo
+corrente. E un **voicer** (§15): il musicista e' la lead, e sotto la sua nota
+nascono le voci di un voicing costruito sui **gradi dell'accordo** — shell,
+rootless, drop, spread — per gli stacchi di sezione e gli accompagnamenti, non
+per i soli. Gli effetti si scelgono uno alla volta e si configurano per ogni
+brano — vedi §14.
+
 **Perché serve.** L'AE-20 ha un motore di armonia a intervalli **fissi**
 (`Harmony 1`–`Harmony 4`): trasposizioni parallele costanti, che su una
 progressione stonano. L'armonia *intelligente*, quella che segue scala e
@@ -84,6 +92,10 @@ nota preceduta da CC2 = 100 suona.
 `CC68` Legato · `CC71–78` Resonance, Release, Attack, Cutoff, Decay, Vibrato
 Rate/Depth/Delay (relativi, `00–40–7F` = −64…0…+63) · `CC84` Portamento Control ·
 `CC91/93` Reverb/Chorus Send · `CC126/127` Mono/Poly.
+
+`CC126/127` **li usa l'app**: il voicer manda `CC127` alle parti di armonia
+quando le voci sono piu' delle parti disponibili, e `CC126` quando si torna agli
+altri effetti, che il legato senza retrigger lo vogliono mono (§5).
 
 ⚠️ **`CC126` funziona solo con valore 1** (verificato il 27/11/2026). La MIDI
 Implementation dichiara il valore «mono number» 0–16, ma con valore 0 l'AE-20
@@ -170,6 +182,13 @@ MIDI Ctrl Sound Off                 ch 3 → Part 3   armonia 2
 `Legato Retrigger Interval = OFF`: legato e bend agiscono per canale e per
 parte, quindi voci che devono muoversi indipendentemente non possono
 condividerne una.
+
+⚠️ **I canali di ricezione sono cinque**, il primo e' la melodia, quindi le voci
+generate sono al massimo **quattro**. All'armonizzatore e all'arpeggiatore
+bastano. Al voicer no — un four-way close con la lead raddoppiata sono cinque
+note, uno spread da big band sei — e per superare il quattro mette **piu' note
+sulla stessa parte, in POLY** (§15.5). Il comportamento degli altri due effetti
+non cambia: una voce per parte finche' le parti bastano.
 
 ### 3.1 Perché questa topologia
 
@@ -321,14 +340,14 @@ tacere mentre la progressione continua a scorrere.
 | Macchina | Stati | Governa |
 |---|---|---|
 | Transport | `STOPPED`/`RUNNING` + BPM + posizione | avanzamento progressione |
-| Mute | `ACTIVE`/`MUTED` | generazione delle voci |
+| Mute | `ACTIVE`/`MUTED` | generazione delle voci o dell'arpeggio |
 | Passthrough | sempre attivo | melodia ed espressione |
 
 ### 6.1 Assegnazione dei controlli fisici
 
 | Controllo | Gesto | Azione |
 |---|---|---|
-| **S1** | pressione singola | toggle **mute** dell'armonia |
+| **S1** | pressione singola | toggle **mute** dell'effetto |
 | **S2** | pressione singola | **"questo istante è la battuta 1"** |
 | **S2** | pressione lunga (>800 ms) | **stop** completo |
 
@@ -405,13 +424,19 @@ un pezzo e l'altro: sta sullo schermo, con il pulsante largo in basso.
   Tap e trascinamento si distinguono con la soglia di movimento di sistema
   (`scaledTouchSlop`) e un limite di 350 ms, così scorrere non seleziona mai per
   sbaglio. La pressione lunga scatta a 500 ms con un ritorno aptico.
-- **ARMONIA** e **BATT. 1**: due pulsanti quadrati sulla stessa riga, a simboli
+- **FX** e **BATT. 1**: due pulsanti quadrati sulla stessa riga, a simboli
   disegnati, con nell'angolo l'etichetta minuscola `S1` / `S2` che ricorda a
-  quale controllo fisico corrispondono.
+  quale controllo fisico corrispondono. `FX` silenzia l'effetto attivo,
+  qualunque sia — l'etichetta diceva `ARMONIA` finché l'armonizzatore era
+  l'unico effetto.
 - **STOP**: riga a sé, più piccolo, quadrato rosso, etichetta `hold S2`.
 - **TAP**: occupa tutto lo spazio rimanente in basso, col BPM corrente.
 - **Sezione di collegamento**: visibile finché lo strumento non è connesso,
   poi sparisce.
+
+La vista principale ha **due vicine**: la scaletta a sinistra e gli effetti a
+destra. Si raggiungono trascinando il dito — verso destra la scaletta, verso
+sinistra gli effetti — oppure dai pulsanti della riga di navigazione.
 
 ### 7.2 Selettore a circolo delle quinte
 
@@ -437,8 +462,8 @@ editare, `✕` per eliminare, `+` per aggiungere.
 ### 7.2.1 Navigazione
 
 Non ci sono pulsanti «indietro»: si torna col **tasto indietro di Android**.
-Dalla progressione, dalla scaletta e dalla schermata test si rientra nella vista
-principale; dal selettore si torna da dove è stato aperto — progressione se ci si
+Dalla progressione, dalla scaletta, dagli effetti e dalla schermata test si
+rientra nella vista principale; dal selettore si torna da dove è stato aperto — progressione se ci si
 è arrivati dalla lista, vista principale se dalla pressione lunga sul carosello.
 Dalla principale il tasto indietro esce dall'app.
 
@@ -523,17 +548,23 @@ harmonizer/
     Demo.kt                    banco di verifica musicale
     DemoEstranee.kt            confronto fra i due metodi di trasposizione
     DemoScale.kt               effetto della scelta della scala
+    DemoFx.kt                  banco di verifica degli effetti (§14)
     Bench.kt                   misura del costo per nota
   android/
     app/src/main/java/harmonizer/
       core/                    copia del modulo puro
       app/
-        Harmonizer.kt          runtime: voci, mute, stop, riaccordatura  (no Android)
+        Harmonizer.kt          runtime: voci, arpeggio, voicing, mute, stop  (no Android)
+        Fx.kt                  configurazioni degli effetti, sequenza dell'arpeggio  (no Android)
+        Voicing.kt             gradi d'accordo, catalogo dei voicing, piazzamento  (no Android)
         Runtime.kt             VoiceTracker, Transport, TapTempo, AllowedCache  (no Android)
         Midi.kt                MidiManager, ricezione, invio, richiamo scena
+        Clock.kt               clock degli effetti, thread a priorità audio
         MainActivity.kt        schermate e procedura guidata
         Widgets.kt             SymbolButton, ChordCarousel
         Ui.kt                  Strip, ChordPicker, ProgressionView
+        FxView.kt              vista degli effetti, selettore verticale dei gradi
+        Scorrimento.kt         gesto di cambio vista, bidirezionale
         CircleOfFifthsView.kt  selettore circolare
         Setlist.kt             modello, persistenza, schermata
         HarmService.kt         servizio in primo piano e wake lock
@@ -633,6 +664,16 @@ scena «Taking Lead»: `Tx Channel` 16, parti 2–5 accese, Mono, `Legato Switch
 On, `Unison Switch` Off. Timbri e `Legato Retrigger Interval` non impostati.
 Dettagli in `AeroHarm_Continuazione.md` §3.2.
 
+Per i brani che usano il **voicer con piu' di quattro voci** serve una scena in
+cui le parti 2-5 accettino la polifonia: `Unison Switch` **Off** (con ON la parte
+e' forzata mono, §2.5) e, se `CC127` non basta, `Mono/Poly` **POLY** gia' nella
+scena. Il resto identico.
+
+`Legato Retrigger Interval = OFF` serve all'armonia e **non disturba
+l'arpeggiatore**: l'arpeggio manda il note-off prima del note-on successivo,
+quindi ogni nota riattacca comunque. Sono i due comportamenti opposti dello
+stesso parametro, ottenuti dall'app scegliendo l'ordine dei messaggi.
+
 ---
 
 ## 11. La procedura guidata
@@ -651,15 +692,24 @@ sì/no e ricava da sola la configurazione. Sette passi:
 6. **Test 3** — la stessa nota su ch1…ch5 → mappa canali e parti.
 7. **Test 4** — due note sovrapposte sulla parte di armonia. Nuovo attacco?
    → decide fra legato (§5 via primaria) e pitch bend (via alternativa).
+8. **Test 5** — `CC127` e quattro note insieme su una sola parte.
+   → dice se il voicer puo' superare le quattro voci (§15.5).
+9. **Test 6** — otto note di voicing, due per parte su ch2-ch5.
+   → tara il massimo di voci, che nessun documento Roland dichiara.
+
+Alla fine la procedura rimette `CC126` sulle parti di armonia: il mono e' quello
+che serve agli altri due effetti.
 
 Alla fine l'app stampa nel monitor la configurazione ricavata.
 
 **Prove del 27/11/2026**, fatte dal Mac con gli stessi messaggi
 (`AeroHarm_Continuazione.md` §4.0): test 1b sì, test 2 solo con CC2, test 3
-canali 1–4 sì e canale 5 no, test 4 non deciso. Due difetti della procedura
-guidata emersi dalle prove, **non ancora corretti**: le prove dei test 3 e 4
-mandano CC11 e non CC2 prima delle note, quindi con questo strumento non
-suonano; e la procedura considera tutti e cinque i canali.
+canali 1–4 sì e canale 5 no, test 4 non deciso, test 5 sì, test 6 sei note
+sì. Tre difetti della procedura guidata emersi dalle prove, **non ancora
+corretti**: le prove dei test 3, 4, 5 e 6 mandano CC11 e non CC2 prima delle
+note, quindi con questo strumento non suonano; la procedura considera tutti e
+cinque i canali; e alla fine rimette il mono con `CC126` valore 0, che l'AE-20
+ignora.
 
 ---
 
@@ -669,7 +719,9 @@ suonano; e la procedura considera tutti e cinque i canali.
 selezione per accordo; grafia sul circolo delle quinte; app Android che compila e
 gira; livello MIDI con ricezione, invio e richiamo scena; macchine a stati;
 carosello; selettore circolare con strisce; editor progressione; scaletta con
-persistenza; servizio in primo piano; procedura guidata.
+persistenza; servizio in primo piano; procedura guidata; **vista degli effetti**
+con armonizzatore configurabile, arpeggiatore e voicer, verificati su JVM
+(§14, §15).
 
 **Manca**: tutto ciò che richiede l'Aerophone in mano — cioè la verifica delle
 quattro incognite, la taratura di `maxVoices`, e la scelta fra legato e bend.
@@ -720,3 +772,490 @@ Il footswitch **BOSS FS-1-WL** si accoppia all'AE-20 in Bluetooth MIDI — lo
 strumento mostra "MIDI Online" — e può accoppiarsi **contemporaneamente** a
 strumento e telefono, presentandosi come `FS-1-WL+`. Non serve: S1 e S2 bastano.
 Diventa interessante per spostare mute e riallineamento sotto il piede.
+
+---
+
+## 14. Gli effetti
+
+L'armonizzatore non è più l'unico effetto, e i suoi parametri non sono più
+scritti nel codice. La **vista degli effetti** sta a destra della principale,
+speculare alla scaletta che sta a sinistra: si raggiunge trascinando il dito
+verso sinistra o col pulsante `fx`.
+
+In cima si sceglie l'effetto — `harmonizer`, `arpeggiator` o `voicing` — e sotto
+compaiono i parametri di quello scelto. Non c'è un «conferma»: ogni tocco applica subito e
+salva nel brano, perché qui si regola mentre si prova a suonare.
+
+I pannelli si costruiscono **una volta sola**: toccare un chip ridipinge i chip
+di quella striscia e nient'altro. Ricostruire il pannello — che è la scorciatoia
+naturale, e il primo modo in cui era scritto — riportava lo scorrimento in cima
+a ogni tocco, cioè rendeva inusabile il pannello dell'arpeggiatore, che è più
+alto dello schermo.
+
+### 14.1 Uno alla volta, entrambi memorizzati
+
+**Attivo uno solo.** Due catene in serie raddoppierebbero il lavoro sul percorso
+della nota, che è l'unica cosa su cui l'app può ancora peggiorare la latenza (le
+altre — scheduler, GC, USB — non le governa).
+
+**Memorizzati tutti e tre.** Ogni brano della scaletta porta l'effetto attivo *e*
+la configurazione di tutti: passare da armonizzatore a voicer e tornare indietro
+non perde niente. Anche i gradi delle voci spente restano:
+`HarmonizerCfg.gradi` conserva sempre quattro valori, si usano i primi `voci`.
+Formato delle preferenze: `v5`.
+
+### 14.2 Armonizzatore: i parametri che prima erano nel codice
+
+| Parametro | Valori |
+|---|---|
+| **voci** | 1–4 voci **di armonia**, una parte per voce dal canale 2 |
+| **movimento** | grado fisso · casuale · casuale alternato · movimento minimo |
+| **grado** | a grado fisso uno per voce; negli altri modi un intervallo **per voce** |
+
+Le voci si **aggiungono** alla melodia, che continua a passare sul canale 1: con
+una voce in uscita suonano due note. Non è un dettaglio di conteggio — con
+`MIDI Ctrl Sound = Off` la melodia esiste solo perché l'app la ri-emette (§3), e
+né il mute né lo stop la toccano (§6.3).
+
+I nomi dei modi sono scritti per essere capiti **mentre si scelgono**, e sotto
+la striscia compare la spiegazione di quello selezionato — «guida voci» non
+dice nulla a chi non conosce il termine inglese. Le spiegazioni stanno in
+`MODI_HARM`, accanto ai nomi, non in questo documento: chi regola l'app non ce
+l'ha in mano.
+
+| Modo | Cosa fa |
+|---|---|
+| **grado fisso** | ogni voce tiene sempre il proprio grado: l'armonia è parallela alla melodia, e cambia qualità secondo l'accordo |
+| **casuale** | a ogni nota ogni voce pesca un grado nell'intervallo; può ripetere quello di prima, quindi qualche nota resta ferma |
+| **casuale alternato** | come casuale, ma una voce non ripesca il grado appena usato: l'intervallo cambia per forza (`RANDOM_NO_REPEAT`) |
+| **movimento minimo** | ogni voce prende il grado la cui nota è più vicina a quella che ha appena suonato: è il voice leading (§4.4), il modo consigliato |
+
+**Il grado si sceglie su un selettore verticale**, una colonna per voce col
+numero in cima, che cambia forma perché le due domande sono diverse:
+
+- a **grado fisso** una maniglia per voce, col proprio grado;
+- negli **altri modi** una **barra** per voce: gli estremi entro cui *quella*
+  voce può muoversi. Si trascinano i due capi, oppure la barra intera per
+  spostare l'intervallo senza cambiarne la larghezza.
+
+Verticale perché è un'altezza — in alto suona in alto — e una colonna per voce,
+così due voci sullo stesso grado non si nascondono a vicenda: si vede l'accordo
+che si sta impilando.
+
+⚠️ **Un intervallo per voce, e non uno in comune.** Prima era uno globale, e
+prima ancora era l'unione dei gradi delle voci: due errori in fila, ciascuno
+imparato dall'uso. L'unione legava l'insieme alle voci, e con una voce sola
+l'insieme aveva **un** elemento — «casuale» non poteva muovere niente. L'unico
+intervallo condiviso muoveva sì, ma tutte le voci nello stesso spazio, quindi
+pescavano le stesse note e si accavallavano. Con un intervallo per voce si
+decide che la prima sta fra 2a e 3a e la seconda fra 4a e 5a: restano distinte
+per costruzione, e si controlla *quanto* ciascuna può muoversi. Le tre domande —
+quante voci, dove sta ognuna, quanto può muoversi — sono indipendenti, e ora
+hanno tre controlli indipendenti.
+
+**Il gesto si prende solo se il dito parte vicino a una maniglia** o dentro una
+barra; altrove il tocco passa alla vista sotto, che lo usa per cambiare
+schermata. Prima il selettore agganciava il valore alla riga sfiorata, quindi un
+tocco di passaggio spostava un grado e uno scorrimento laterale cambiava
+l'armonia invece di cambiare vista — su un leggio, un parametro che cambia da
+solo.
+
+**L'unisono dentro l'intervallo viene saltato**: una voce all'unisono con la
+melodia è una voce che sparisce, e come esito di un tiro casuale suona come un
+buco. Resta solo se l'intervallo è esattamente l'unisono, che è una scelta
+esplicita. Nel selettore il grado saltato si vede, in grigio spento.
+
+Come i gradi diventano insiemi per il motore (§4.4):
+
+- **grado fisso** → ogni voce riceve un `degreeSet` di un solo elemento, il suo;
+- **gli altri modi** → ogni voce riceve l'insieme del **proprio** intervallo, e
+  ne pesca un grado per nota secondo il modo.
+
+L'insieme è comunque **ruotato per voce**. Serve quando due voci condividono lo
+stesso intervallo: col movimento minimo il primo candidato sarebbe lo stesso per
+entrambe — `set[size/2]` quando non c'è una nota precedente — e partirebbero
+all'unisono. Con la rotazione partono separate, e da lì il movimento minimo le
+tiene separate, perché ognuna minimizza il movimento rispetto alla *propria*
+nota precedente. Con intervalli disgiunti le voci non si incrociano affatto.
+
+### 14.3 Arpeggiatore
+
+Vale **tutta** l'architettura di prima. Cambia solo cosa esce: non le voci
+armonizzate a partire dalla melodia, ma un arpeggio che parte dalla nota
+suonata.
+
+**Segue l'armonia da solo.** L'arpeggio sale sulle note ammesse dal passo
+corrente della progressione — i chord tone, oppure tutta la scala se si vuole —
+e la nota suonata dice solo da dove partire (se è estranea, si aggancia alla più
+vicina). Non c'è una riga di logica sull'accordo: cambia il passo, cambiano le
+note.
+
+**Sta sulla griglia del transport, non sulla nota.** Quindi:
+`BATT. 1` riallinea anche l'arpeggio, `STOP` lo ferma, il tasto `FX` lo silenzia
+lasciando scorrere la progressione, il BPM è quello del brano. A transport fermo
+l'arpeggio **tace** — non c'è griglia — mentre la melodia passa comunque, come
+sempre (§6.3).
+
+| Parametro | Valori |
+|---|---|
+| **direzione** | su · giù · su-giù · giù-su · casuale |
+| **articolazione** | 1/4 · 1/8 · **terzine** · 1/16 · **quintine** · **sestine** · **settimine** · 1/32 · **terzine di 1/16** |
+| **estensione** | 1–4 ottave |
+| **note** | dell'accordo (arpeggio) · tutta la scala (scala corsa) |
+| **gate** | 10–100% dello step: è la durata della nota |
+| **swing** | 0–50%: ritardo degli step dispari |
+
+L'articolazione si esprime in **note per quarto**: 3 sono le terzine di ottavi,
+5 le quintine, 6 le sestine, 7 i gruppi di sette, 12 le terzine di sedicesimi.
+Il quarto è il movimento in qualsiasi tempo (§7.3.3), quindi la suddivisione non
+dipende da 3/4, 4/4 o 5/4.
+
+Su `su-giù` e `giù-su` **gli estremi non si ripetono**: su tre note fa
+`1-2-3-2`, non `1-2-3-3-2-1`.
+
+**Riattacco.** L'arpeggio manda il note-off **prima** del note-on successivo.
+Con `Legato Retrigger Interval = OFF` — che serve all'armonia per spostarsi
+senza riattaccare (§5) — due note sovrapposte cambierebbero solo l'intonazione:
+un arpeggio senza attacchi. Lo stesso parametro dà i due comportamenti opposti,
+e a scegliere è l'ordine dei messaggi.
+
+**Priorità all'ultima nota.** L'arpeggio parte dall'ultima nota ricevuta; al suo
+note-off passa a un'altra nota ancora tenuta, se c'è, altrimenti tace.
+
+### 14.4 Il clock
+
+L'armonizzatore si accontentava del tick dell'interfaccia a 40 ms: doveva solo
+accorgersi dei cambi di accordo. L'arpeggiatore no — a 120 bpm in sestine uno
+step dura 21 ms, e a 40 ms di risoluzione la sestina non esisterebbe.
+
+`Clock.kt` è quindi un thread proprio a `THREAD_PRIORITY_URGENT_AUDIO`, come
+quello del MIDI, che chiama `Harmonizer.tick()`. Il periodo si adatta:
+**2 ms** con l'arpeggiatore, **20 ms** con l'armonizzatore — cinquecento
+risvegli al secondo per stare a guardare la battuta sarebbero batteria buttata.
+Misurato sul telefono: 14% di un core con l'arpeggiatore, 3% con
+l'armonizzatore.
+
+Si pianifica su **tempi assoluti** e non a intervalli, altrimenti l'errore di
+ogni giro si sommerebbe; se si accumula ritardo non si rincorre, si riparte da
+ora — una pausa del sistema fa **saltare** gli step mancati, non sparare una
+raffica di recupero. Il `Runnable` è uno solo e si ripianifica da sé: nel
+percorso caldo non si allocano nemmeno i risvegli.
+
+### 14.5 Cosa è verificato
+
+`core/src/DemoFx.kt` è il banco degli effetti, su JVM senza strumento. Il tempo
+è un parametro e non l'orologio: le prove chiamano `tick()` agli istanti che
+vogliono, quindi si verificano in un istante cose che dal vivo richiederebbero
+minuti.
+
+Verificato: le voci multiple sui gradi scelti e il loro spostamento al cambio
+d'accordo conservando il grado; la rotazione dell'insieme che separa le voci;
+che ogni voce riceva il **proprio** intervallo e che due voci con fasce
+disgiunte non si sovrappongano mai in duecento attacchi casuali; che
+l'intervallo **non** dipenda dal numero di voci — una voce sola in modo casuale
+produce quattro note diverse su un intervallo di quattro gradi — e che l'unisono
+venga saltato dentro un intervallo più largo; le
+sestine (12 note in un secondo a 120 bpm) e lo swing al millisecondo; il
+riattacco con note-off prima del note-on e nessuna nota appesa; l'arpeggio che
+segue la progressione; il mute che silenzia lasciando scorrere; stop e
+riallineamento; il cambio di effetto a caldo senza note appese; un clock
+irregolare con jitter 0–4 ms che non perde uno step su sessanta; una pausa di
+sistema di 500 ms che produce **una** nota e non una raffica.
+
+**Non verificato**, perché richiede lo strumento: che il riattacco suoni come un
+riattacco, la latenza reale sul percorso USB, e quanto in alto si possa spingere
+l'articolazione prima che l'AE-20 o il telefono non stiano più dietro.
+
+---
+
+## 15. Il voicer
+
+Il terzo effetto. Non serve per i soli — quello è l'armonizzatore — ma per gli
+**stacchi di sezione** e gli **accompagnamenti**: quello che un arrangiatore
+chiama *voicing*.
+
+Quattro differenze di fondo rispetto all'armonizzatore:
+
+| | armonizzatore | voicer |
+|---|---|---|
+| le note escono da | gradi della **scala** | gradi dell'**accordo** |
+| stanno | sopra o sotto, a scelta | sempre **sotto**: tu sei la lead |
+| il numero di voci è | fisso | un **massimo** |
+| la regola è | movimento minimo per voce | movimento minimo **dell'insieme** |
+
+Le voci seguono il tuo fiato come sempre, la melodia passa come sempre, e
+transport, `BATT. 1`, `STOP` e `FX` funzionano come sugli altri effetti.
+
+### 15.1 Da gradi di scala a gradi d'accordo
+
+Serve una tabella `grado d'accordo → classe di note`, e ha **due sorgenti in
+ordine di precedenza**:
+
+1. **il nome dell'accordo**, dove è esplicito. Su `C7` il 3 è `E` e il 7 è `Bb`;
+   su `Cm7b5` il 5 è `Gb`. Nessuna scala può contraddirlo. Su `C7sus4` la terza
+   non esiste e chi la chiede riceve la quarta.
+2. **la scala del passo**, per tutto il resto — 9, 11, 13, e il 7 sulle triadi.
+   Su `C7` misolidia il 9 è `D` e il 13 è `A`; su `C7` alterata diventano `Db` e
+   `Ab`. Su `C` ionica il 7 è `B`, su `Cm` eolia è `Bb`.
+
+È lo stesso mestiere del primo motore: la specie dell'intervallo **esce dalla
+scala** invece di essere indovinata da una tabella di casi speciali.
+
+Se la scala del passo non ha sette note — blues, pentatoniche, esatonale,
+diminuite — i gradi per indice non sono definiti, e si ripiega sulla scala di
+riferimento della qualità, che ogni `ChordQuality` porta con sé.
+
+### 15.2 Il catalogo
+
+Quattordici tipi. I gradi sono dal **basso verso l'alto**; tu stai sopra tutto.
+
+| tipo | gradi | voci | a cosa serve |
+|---|---|---|---|
+| **shell stretto** | 1 · 3 · 7 | 3 | comping essenziale: due note dicono l'accordo |
+| **shell largo** | 1 · 7 · 3 | 3 | fondamentale, settima, decima: la sinistra di Bud Powell |
+| **rootless A** | 3 · 5 · 7 · 9 | 4 | Bill Evans. Sui dominanti il 5 diventa **13** |
+| **rootless B** | 7 · 9 · 3 · 5 | 4 | la stessa in seconda posizione: si alterna con A |
+| **quartal** | quarte, terza in cima | 4 | «So What». Modale, non dichiara la qualità |
+| **close (four-way)** | i 4 chord tone serrati | 3 | *il* voicing da sezione sax |
+| **close 5 ance** | close + lead all'ottava | 4 | la scrittura a cinque delle cinque ance |
+| **drop 2** | close, 2ª voce giù di 8ª | 3 | il più usato di tutti |
+| **drop 3** | close, 3ª voce giù di 8ª | 3 | più largo in basso |
+| **drop 2+4** | due voci giù di 8ª | 3 | tutti da big band, ottoni |
+| **spread (ottoni)** | 1 · 7 · 3 · 5, basso staccato | 4 | largo sotto e stretto sopra, come la serie armonica |
+| **cluster (ance)** | seconde e terze di scala | 3 | denso, opaco: Thad Jones, Ellington |
+| **corale stretto** | 1 · 3 · 5 | 3 | SATB in posizione stretta, tu sul soprano |
+| **corale largo** | 1 · 5 · 3 | 3 | armonia aperta |
+
+Nelle sigle da sezione **la lead conta come prima voce dall'alto**: un four-way
+close sono la tua nota più tre voci, quindi `voci = 3`. Per la stessa ragione
+`drop 2` sposta la seconda voce *contando la tua*, cioè la prima generata, com'è
+d'uso fra arrangiatori.
+
+Due cose che il catalogo dice meglio di una spiegazione:
+
+- **corale largo non è corale stretto più largo.** È un altro *ordine* dei
+  gradi, `1-5-3` invece di `1-3-5`: con i gradi prescritti la spaziatura può
+  solo saltare di ottave, quindi la posizione aperta la fanno i gradi. Lo stesso
+  vale per shell stretto e shell largo.
+- **il raddoppio della lead all'ottava lo decide il tipo**, non un interruttore
+  globale: è la scrittura a cinque delle ance, e altrove non si usa. Un
+  raddoppio d'ottava non è un raddoppio di volume: è un'altra nota.
+
+### 15.3 Il motore: una sola programmazione dinamica
+
+Le tre regole — movimento minimo, distanza fra le voci, note dai gradi previsti
+— non sono tre algoritmi. Sono tre **costi** sullo stesso problema.
+
+1. **Candidati**: tutte le note MIDI la cui classe è uno dei gradi ammessi,
+   comprese fra il registro minimo e la tua nota esclusa.
+2. **Si assegna dall'alto verso il basso**, ogni voce sotto la precedente. È il
+   vincolo d'ordine a rendere il problema risolubile *esattamente*: niente
+   incroci, quindi l'assegnamento è monotono e la DP `(voce × candidato)` trova
+   l'optimum, non un'approssimazione.
+3. **Costo** di mettere una voce su una nota:
+
+```
+movimento    distanza dalla più vicina delle note che stanno suonando
+spaziatura   |(nota sopra − questa) − passo bersaglio|, asimmetrica
+struttura    escluso, se il grado non è quello prescritto per quella posizione
+parallele    penalità per quinte e ottave parallele fra voci adiacenti (corale)
+```
+
+Tre conseguenze:
+
+- **due voci non possono finire sulla stessa nota**, perché l'ordine è
+  strettamente discendente. Il raddoppio che sarebbe da evitare è impossibile
+  per costruzione, non corretto dopo. Se i candidati non bastano suonano meno
+  voci — che è la semantica di «massimo». Restano possibili solo i duplicati
+  creati dai drop e dal raddoppio della lead, e quelli si scartano;
+- la spaziatura è **asimmetrica**: a pari errore vince il più stretto. Senza
+  questa preferenza i pareggi si risolvevano a caso, e la quartal prendeva una
+  quarta dove voleva una terza;
+- **costa 1,9 µs** per nota a quattro voci e 5 µs a otto, misurato.
+  L'armonizzatore sta a 0,1: sempre tre ordini di grandezza sotto il budget di
+  un evento MIDI. Il
+  tempo di elaborazione è mostrato nella riga di stato, quindi si verifica
+  invece di fidarsi.
+
+#### Il movimento si misura sull'insieme, non sulla posizione
+
+Legare ogni voce alla propria posizione strutturale sembrava naturale ed era
+sbagliato. Su `Dm7 → G7` un rootless A passa da `F A C E` a `B E F A`: sono
+quasi le stesse note, e un arrangiatore **tiene fermo quello che può e muove
+solo la `C` sulla `B`**. Ma il 9 di prima deve diventare il 9 di dopo, e se il
+confronto è posizione per posizione quella voce si sposta di una quinta senza
+motivo: quattro note riarticolate per spostarne una.
+
+Quindi il costo di movimento è la distanza dalla **più vicina** delle note che
+stanno suonando, e in uscita si manda **solo la differenza fra i due insiemi**:
+una nota che c'era e c'è ancora non si riarticola, qualunque posizione occupi nel
+nuovo voicing. Le voci suonano tutte sulla stessa parte: quello che l'orecchio
+sente è l'insieme, non chi tiene cosa.
+
+Misurato sul banco, un II-V-I a quattro voci con la lead che si muove: 20
+semitoni di spostamento totale, con note tenute a ogni cambio.
+
+### 15.4 I parametri
+
+| parametro | valori |
+|---|---|
+| **tipo** | i quattordici di §15.2 |
+| **voci** | 1–8, massimo e non numero fisso |
+| **apertura** | serrato · chiuso · medio · aperto · ampio, libera su ogni tipo |
+| **registro** | nota più bassa concessa: C2 · F2 · A2 · C3 |
+| **note di passaggio** | tieni · rivoicing · planing · auto |
+| **soglia** | 60 · 120 · 250 · 500 ms — compare solo con «auto» |
+
+#### Il tipo comanda, ma solo dove ha qualcosa da dire
+
+Il tipo si sceglie per primo e decide che valori gli altri possono prendere. Ma
+«incompatibile» significa due cose diverse, e confonderle porta a vietare
+combinazioni legittime — è successo, e la correzione vale la pena raccontarla.
+
+**Sulle voci il vincolo è solo in basso.** Un `drop 3` ha bisogno che la terza
+posizione esista, quindi di almeno due voci generate: sotto, il nome promette
+uno spostamento d'ottava che non avviene. Un `drop 2+4` ne vuole tre. Tutto qui.
+
+In alto **non c'è tetto**, e il primo giro ce l'aveva: close fermo a quattro,
+corale fermo a tre. Era sbagliato, perché le voci in più non inventano gradi
+nuovi — **raddoppiano la struttura un'ottava sotto**, che è come si scrivono
+davvero i voicing grandi:
+
+```
+shell stretto  8 voci ->  E4 C4 Bb3 E3 C3 Bb2 E2      lo shell ripetuto per ottave
+close          8 voci ->  C5 Bb4 G4 E4 C4 Bb3 G3 E3
+corale stretto 8 voci ->  E4 C4 G3 E3 C3 G2 E2        la triade doppiata, come in orchestra
+```
+
+Un raddoppio d'ottava non è un raddoppio di volume: è un'altra nota, e l'ordine
+strettamente discendente della DP garantisce comunque che due voci non finiscano
+sulla stessa. Se non c'è posto ne suonano meno, come sempre.
+
+**Sull'apertura non c'è vincolo.** C'era, ed era l'errore gemello: i tipi il cui
+nome nomina una posizione — shell stretto/largo, corale stretto/largo, close,
+spread, cluster — vennero limitati all'estremo che il nome prometteva, con la
+giustificazione «se lo vuoi aperto c'è già shell largo».
+
+Falso: **shell largo non è shell stretto aperto**, è un altro *ordine dei gradi*,
+`1-7-3` invece di `1-3-7`. Sono tre cose diverse, e si vedono:
+
+```
+shell 1-3-7 serrato ->  Bb4 E4 C4      (12 semitoni sotto la lead)
+shell 1-3-7 ampio   ->  Bb3 E3 C3      (24)
+shell 1-7-3 ampio   ->  E4 Bb3 C3      un altro voicing ancora
+```
+
+Il terzo lo dà il tipo, i primi due li distingue solo l'apertura: vietarla
+toglieva un voicing invece di impedire un errore. **Il tipo sceglie i gradi e il
+loro ordine, l'apertura quanto stanno distanti** — due domande indipendenti, e
+restano indipendenti.
+
+| tipo | voci | apertura |
+|---|---|---|
+| tutti | 1–8 | tutte |
+| drop 3 | **2**–8 | tutte |
+| drop 2+4 | **3**–8 | tutte |
+
+Le voci sotto il minimo si **spengono** nell'interfaccia, e
+`VoicingCfg.normalizza()` riporta dentro i valori di una configurazione salvata
+prima.
+
+⚠️ Resta un'ambiguità **nei nomi**, non nel comportamento: «shell stretto» e
+«shell largo» si chiamano come una spaziatura ma differiscono per ordine dei
+gradi, e con l'apertura accanto la coppia si legge male. Chiamarli per quello
+che sono — l'ordine delle guide tone — toglierebbe la contraddizione. Non è
+stato fatto: è una decisione sui nomi, non sul motore.
+
+La **soglia** compare solo quando le note di passaggio sono su «auto»: negli
+altri tre modi non regola niente, e un controllo che non fa nulla è peggio di un
+controllo assente. È lo stesso criterio con cui si spengono i chip, applicato a
+un parametro intero.
+
+**L'apertura** è il passo bersaglio fra voci adiacenti, in semitoni. Dove il tipo
+prescrive la spaziatura — close, drop, quartal, cluster — non viene ignorata: si
+somma come **scostamento** dal valore neutro, così il tipo decide il carattere e
+l'apertura lo apre o lo chiude, fin dove quel tipo resta se stesso. Un four-way
+close passa da 8 a 17 semitoni di ampiezza sulle tre aperture che ammette.
+
+**Quando la tua nota non è nell'accordo** — e succederà, perché tu puoi suonare
+quello che vuoi mentre le voci generate non possono — ci sono tre risposte, tutte
+pratica standard, più una automatica:
+
+| modo | cosa fa | quando è giusto |
+|---|---|---|
+| **tieni** | il voicing resta fermo, si muove solo la tua nota | linee veloci: è quello che fa una sezione, e muove zero |
+| **rivoicing** | ricostruisce dai gradi, evitando la seconda minore sotto la lead | note lunghe fuori accordo |
+| **planing** | tutto il voicing si muove parallelo alla tua nota, anche fuori dall'accordo | il suono soli da big band. È l'unico che sospende la regola dei gradi, e per questo è una scelta dichiarata |
+| **auto** | tiene sotto soglia, rivoicizza sopra | sotto soglia sei di passaggio, sopra ti stai fermando |
+
+Al **primo attacco** si costruisce comunque, anche su una nota di passaggio: non
+c'è niente da tenere.
+
+### 15.5 Canali, polifonia e riattacco
+
+I canali di ricezione dell'AE-20 sono cinque e il primo è la melodia (§2.1),
+quindi le parti disponibili sono quattro. Il voicer ne vuole più di quattro.
+
+**Una voce per parte finché le parti bastano**, poi più note sulla stessa parte,
+distribuite a giro: la voce *i* va sul canale `2 + (i mod 4)`. Con quattro voci o
+meno il comportamento è identico a quello degli altri effetti; oltre, le parti
+devono accettare la polifonia, e l'app manda `CC127` — e `CC126` quando si torna
+agli altri effetti, perché il legato senza retrigger vuole il mono.
+
+Il costo di questa scelta è che una voce che si sposta **riattacca** invece di
+scivolare, perché il legato monofonico non c'è più. Per questo effetto è quasi un
+guadagno:
+
+- gli **stacchi** riarticolano per definizione: una sezione che cambia accordo
+  riattacca, non striscia;
+- espressione e bend agiscono **per parte**, quindi tutte le voci seguono il tuo
+  fiato e il tuo morso *identicamente*. Con una voce per canale bisognerebbe
+  specchiare i CC su cinque canali e sperare che arrivino insieme;
+- e comunque le note comuni non riarticolano affatto (§15.3), quindi il
+  riattacco si sente solo dove la nota cambia davvero.
+
+Il tetto vero è la **polifonia dell'AE-20**, che nessun documento Roland
+dichiara: la tarano i test 5 e 6 della procedura guidata.
+
+**Esiti del 27/11/2026** (prove dal Mac, `AeroHarm_Continuazione.md` §4.0):
+- il **canale 5 non suona**: le parti di armonia che suonano sono tre (canali
+  2–4), non quattro. Con la distribuzione `2 + (i mod 4)` le voci che cadono sul
+  canale 5 restano mute;
+- `CC127` mette davvero una parte in poly: quattro note insieme sulla parte 2
+  suonano;
+- `CC126` rimette il mono **solo con valore 1** (§2.2): l'app oggi manda il
+  valore 0, che l'AE-20 ignora;
+- sei note sulle parti 2–4, due per parte, suonano insieme; più di sei non è
+  stato provato.
+
+Le correzioni al codice che ne seguono aspettano una decisione di Nic.
+
+### 15.6 Cosa è verificato, e cosa manca
+
+`core/src/DemoFx.kt` verifica su JVM, senza strumento: la tabella dei gradi con
+il nome dell'accordo che vince sulla scala e la scala che risolve il resto; i
+quattordici tipi con le loro note attese su `C7`, `Dm7`, `G7`; il `5 → 13` sui
+dominanti; il drop che sposta la voce giusta di un'ottava; il raddoppio della
+lead; le invarianti che valgono per ogni tipo — nessuna voce sopra o pari alla
+lead, nessuna sotto il registro, nessuna coppia sulla stessa nota; l'apertura
+che allarga davvero e in modo monotono; il movimento su un II-V-I; il fatto che a
+lead ferma sullo stesso accordo **nessuna nota cambi**; che senza posto suonino
+meno voci; e il costo per nota.
+
+Verifica anche i **vincoli fra parametri**: che il minimo di voci di ogni tipo
+basti al suo drop più profondo, che otto voci restino otto — in alto non c'è
+tetto — che alzando le voci compaiano raddoppi d'ottava della struttura e non
+classi estranee, sempre discendenti e senza ripetizioni, e che shell `1-3-7`
+serrato, `1-3-7` ampio e `1-7-3` ampio siano tre esiti distinti.
+
+**Manca**, e serve lo strumento: se il riattacco suoni come un riattacco,
+quante voci regga la polifonia oltre le sei provate, e come suonino i tipi
+larghi — spread e drop 2+4 — su un motore di fiato invece che su un pianoforte.
+Che `CC127` funzioni è verificato il 27/11/2026 (§15.5).
+
+**Limite noto.** I rootless prescrivono il grado in cima: se la tua nota *è* quel
+grado, la struttura è costretta un'ottava sotto (su `G7` rootless A la voce alta
+è il 9, cioè `A`: se suoni `A4` il voicing scende). È esattamente la ragione per
+cui gli arrangiatori alternano A e B, e per ora la scelta è manuale. Un tipo
+«rootless auto» che prenda la migliore delle due è la cosa più utile da
+aggiungere.

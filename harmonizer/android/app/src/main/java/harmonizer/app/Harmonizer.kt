@@ -24,6 +24,22 @@ data class HarmConfig(
     var voices: List<VoiceConfig> = listOf(
         VoiceConfig("armonia 1", listOf(Degrees.THIRD), SelectionMode.VOICE_LEADING, 48, 96, 2)
     ),
+    /** Quale effetto e' attivo. Uno solo alla volta: spec §14. */
+    var fx: FxTipo = FxTipo.HARMONIZER,
+    /** Configurazioni di tutti gli effetti: memorizzate sempre, tutte. */
+    var harm: HarmonizerCfg = HarmonizerCfg(),
+    var arp: ArpCfg = ArpCfg(),
+    var voicing: VoicingCfg = VoicingCfg(),
+    /**
+     * Imposta Mono/Poly via CC126/127 sulle parti di armonia. Serve al
+     * voicing quando le voci sono piu' delle parti disponibili, e a
+     * ripristinare il mono quando si torna agli altri effetti.
+     * [DA VERIFICARE] con lo strumento.
+     */
+    var impostaPolifonia: Boolean = true,
+    /** Registro delle voci di armonia e dell'arpeggio. */
+    var voiceLow: Int = 48,
+    var voiceHigh: Int = 96,
     /** CC inoltrati alle voci: spec §8.5. */
     var mirrorCCs: IntArray = intArrayOf(2, 11, 1),
     var initialExpression: Int = 100,
@@ -62,6 +78,30 @@ class Harmonizer(
     private var pendingResyncPressAt = 0L
     private var mutePressAt = 0L
 
+    // ---- stato dell'arpeggiatore ----
+    private val arpSeq = ArpSequenza()
+    /** Nota da cui parte l'arpeggio: l'ultima suonata, priorita' all'ultima. */
+    private var arpSorgente = -1
+    private var arpVel = 100
+    /** Nota dell'arpeggio in suono, o -1. */
+    private var arpNota = -1
+    private var arpOffAt = 0L
+    private var arpUltimoStep = Long.MIN_VALUE
+    private var arpSeqNota = -1
+    private var arpSeqPasso = -2
+
+    // ---- stato del voicing ----
+    private val voicer = Voicer()
+    /** Nota in suono per ogni posizione strutturale del voicing, -1 se tace. */
+    private val vocNote = IntArray(MAX_VOCI_VOICING + 2) { -1 }
+    private var vocLead = -1
+    private var vocLeadPrec = -1
+    private var vocLeadVel = 100
+    private var vocLeadAt = 0L
+    private var vocRifatto = false
+    private var vocCanali = 1
+    private var polyAttiva = false
+
     /** Statistiche per la diagnostica. */
     var lastProcessNanos = 0L
         private set
@@ -77,8 +117,16 @@ class Harmonizer(
         out.noteOn(config.leadChannel, note, vel)
 
         val slot = tracker.open(note, vel)
-        if (slot >= 0 && !muted && lastBreath >= config.breathGate) {
-            emitHarmony(slot, note, vel, now)
+        when {
+            config.fx == FxTipo.ARPEGGIATOR -> {
+                // l'arpeggio non nasce qui: parte sulla griglia, nel tick
+                arpSorgente = note
+                arpVel = vel
+                arpSeqNota = -1
+            }
+            config.fx == FxTipo.VOICING -> onLeadVoicing(note, vel, now)
+            slot >= 0 && !muted && lastBreath >= config.breathGate ->
+                emitHarmony(slot, note, vel, now)
         }
         lastProcessNanos = System.nanoTime() - t0
     }
@@ -96,6 +144,26 @@ class Harmonizer(
                 if (h >= 0) out.noteOff(config.voices[v].channel, h)
             }
             tracker.close(slot)
+        }
+
+        // arpeggiatore: si passa a un'altra nota tenuta, se c'e'; altrimenti tace
+        if (config.fx == FxTipo.ARPEGGIATOR && note == arpSorgente) {
+            arpSorgente = altraTenuta()
+            arpSeqNota = -1
+            if (arpSorgente < 0) spegniArp()
+        }
+
+        // voicing: la lead e' l'ultima nota tenuta, come sull'arpeggiatore
+        if (config.fx == FxTipo.VOICING && note == vocLead) {
+            val altra = altraTenuta()
+            vocLeadPrec = vocLead
+            vocLead = altra
+            if (altra < 0) spegniVoicing()
+            else {
+                vocLeadAt = now
+                vocRifatto = false
+                if (!muted) emettiVoicing(now)
+            }
         }
         lastProcessNanos = System.nanoTime() - t0
     }
@@ -139,7 +207,7 @@ class Harmonizer(
     private fun handleResyncCc(value: Int, now: Long) {
         if (value >= 64) {
             pendingResyncPressAt = now
-            transport.resync(now, config.resyncMode)
+            resync(now)
         } else {
             val held = (now - pendingResyncPressAt) / 1_000_000
             if (held >= config.longPressMs) stopAll(now)
@@ -149,16 +217,105 @@ class Harmonizer(
     fun setMuted(m: Boolean) {
         if (m == muted) return
         muted = m
-        if (m) flushHarmony()
+        if (m) { flushHarmony(); spegniArp(); spegniVoicing() }
+    }
+
+    /**
+     * S2: "questo istante e' la battuta 1". Passa dal runtime e non dal
+     * transport perche' l'arpeggiatore deve ripartire dal primo step: il
+     * riallineamento sposta l'origine, e la griglia dell'arpeggio ci sta
+     * sopra.
+     */
+    fun resync(now: Long) {
+        transport.resync(now, config.resyncMode)
+        arpUltimoStep = Long.MIN_VALUE
+    }
+
+    /** Salto diretto a un passo della progressione, in quarti. */
+    fun jump(now: Long, quarto: Int) {
+        transport.jumpToQuarto(now, quarto)
+        arpUltimoStep = Long.MIN_VALUE
     }
 
     /** Spec §6.3. Ferma progressione e armonia, MAI la melodia. */
     fun stopAll(now: Long) {
         transport.stop()
         flushHarmony()
+        spegniArp()
+        spegniVoicing()
         muted = false
         lastStepIndex = -1
+        arpUltimoStep = Long.MIN_VALUE
         for (s in states) s.reset()
+    }
+
+    // ------------------------------------------------------------- effetti
+
+    private fun ruota(l: List<Int>, di: Int): List<Int> {
+        if (l.size < 2) return l
+        val k = ((di % l.size) + l.size) % l.size
+        return l.subList(k, l.size) + l.subList(0, k)
+    }
+
+    /**
+     * Applica la configurazione degli effetti del brano. Le voci di armonia
+     * si ricostruiscono da qui: numero, grado e modo non sono piu' scritti
+     * nel codice.
+     *
+     * Con l'arpeggiatore attivo resta **una** parte, la 2: e' su quella che
+     * viaggiano l'arpeggio, lo specchio dell'espressione e il bend.
+     */
+    fun applicaFx(tipo: FxTipo, h: HarmonizerCfg, a: ArpCfg,
+                  v: VoicingCfg = config.voicing) {
+        flushHarmony()
+        spegniArp()
+        spegniVoicing()
+        h.normalizza(); a.normalizza(); v.normalizza()
+        config.fx = tipo
+        config.harm = h
+        config.arp = a
+        config.voicing = v
+        vocCanali = minOf(v.voci, PARTI_ARMONIA).coerceAtLeast(1)
+        config.voices = if (tipo == FxTipo.ARPEGGIATOR)
+            listOf(VoiceConfig("arpeggio", listOf(Degrees.UNISON), SelectionMode.FIXED,
+                               config.voiceLow, config.voiceHigh, CANALE_VOCE_BASE))
+        else if (tipo == FxTipo.VOICING)
+            // una voce per parte finche' le parti bastano; oltre, piu' note
+            // sulla stessa parte, che e' l'unico modo di superare il quattro
+            List(vocCanali) { i ->
+                VoiceConfig("voicing ${i + 1}", listOf(Degrees.UNISON), SelectionMode.FIXED,
+                            config.voiceLow, config.voiceHigh, CANALE_VOCE_BASE + i)
+            }
+        else List(h.voci) { i ->
+            // a grado fisso ogni voce tiene il suo; negli altri modi ognuna
+            // pesca nel **proprio** intervallo. L'insieme e' ruotato per voce:
+            // due voci con lo stesso intervallo, col movimento minimo,
+            // partirebbero altrimenti dallo stesso grado — all'unisono
+            val insieme = if (h.modo == SelectionMode.FIXED) listOf(h.gradi[i])
+                          else ruota(h.insiemeGradi(i), i)
+            VoiceConfig("armonia ${i + 1}", insieme, h.modo,
+                        config.voiceLow, config.voiceHigh, CANALE_VOCE_BASE + i)
+        }
+        for (s in states) s.reset()
+        arpSeqNota = -1
+        arpSeqPasso = -2
+        impostaPolifonia(tipo, v)
+    }
+
+    /**
+     * Le parti di armonia vanno in POLY solo quando il voicing chiede piu' voci
+     * delle parti disponibili; appena si torna agli altri effetti si rimette il
+     * MONO, che e' quello che il legato senza retrigger richiede (spec §5).
+     * Si invia solo sul cambio, non a ogni tocco.
+     */
+    private fun impostaPolifonia(tipo: FxTipo, v: VoicingCfg) {
+        if (!config.impostaPolifonia) return
+        val noteMax = v.voci + (if (v.tipo.raddoppiaLead) 1 else 0)
+        val serve = tipo == FxTipo.VOICING && noteMax > vocCanali
+        if (serve == polyAttiva) return
+        for (c in CANALE_VOCE_BASE until CANALE_VOCE_BASE + PARTI_ARMONIA)
+            out.cc(c, if (serve) 127 else 126, 0)
+        polyAttiva = serve
     }
 
     private fun flushHarmony() {
@@ -205,6 +362,8 @@ class Harmonizer(
      * le voci già in suono si spostano conservando il proprio grado.
      */
     fun tick(now: Long) {
+        if (config.fx == FxTipo.ARPEGGIATOR) { tickArp(now); return }
+        if (config.fx == FxTipo.VOICING) { tickVoicing(now); return }
         if (!transport.running) return
         val q = transport.quarto(now)
         val idx = progression.stepIndexAt(q)
@@ -229,6 +388,245 @@ class Harmonizer(
         }
     }
 
+    // ------------------------------------------------------- arpeggiatore
+
+    /**
+     * Spec §14.2. L'arpeggio sta sulla griglia del transport, non sulla nota:
+     * la nota suonata dice solo *da dove* partire. Quindi vale tutta
+     * l'architettura di prima — la progressione scorre a tempo d'esecuzione,
+     * BATT. 1 riallinea, STOP ferma, e il tasto FX silenzia l'effetto
+     * lasciando scorrere la progressione.
+     *
+     * A transport fermo non c'e' griglia e l'arpeggio tace: la melodia passa
+     * comunque, come sempre.
+     */
+    private fun tickArp(now: Long) {
+        val ch = config.voices[0].channel
+
+        // gate: la durata della nota e' l'articolazione, e scade anche a fermo
+        if (arpNota >= 0 && now >= arpOffAt) {
+            out.noteOff(ch, arpNota); arpNota = -1
+        }
+        if (!transport.running) return
+
+        val pos = transport.quartoDouble(now)
+        applyStep(Math.floor(pos).toInt())
+        if (muted || arpSorgente < 0 || lastBreath < config.breathGate) return
+
+        val cfg = config.arp
+        val npq = cfg.notePerQuarto.coerceIn(1, 16)
+        val x = pos * npq
+        val step = Math.floor(x).toLong()
+        // swing: gli step dispari partono in ritardo di una frazione di step
+        if (step % 2L != 0L && (x - step) < cfg.swing / 100.0) return
+        if (step == arpUltimoStep) return
+        arpUltimoStep = step
+
+        if (arpSeqNota != arpSorgente || arpSeqPasso != lastStepIndex) {
+            val ammesse = ammesseArp() ?: return
+            arpSeq.costruisci(arpSorgente, ammesse, cfg)
+            arpSeqNota = arpSorgente
+            arpSeqPasso = lastStepIndex
+        }
+        val len = arpSeq.lunghezza
+        if (len == 0) return
+
+        val i = if (cfg.pattern == ArpPattern.CASUALE)
+                    (Math.random() * len).toInt().coerceIn(0, len - 1)
+                else (((step % len) + len) % len).toInt()
+        val nota = arpSeq.note[i]
+
+        // retrigger: note-off PRIMA del note-on, altrimenti con Legato
+        // Retrigger Interval = OFF la parte cambierebbe intonazione senza
+        // riattaccare — che per l'armonia serve, per l'arpeggio no
+        if (arpNota >= 0) out.noteOff(ch, arpNota)
+        if (config.initialExpression > 0) {
+            sendCcThinned(ch, 11,
+                config.initialExpression * config.expressionScalePercent / 100, now)
+        }
+        out.noteOn(ch, nota, arpVel)
+        arpNota = nota
+        val durataStep = transport.nanosPerQuarto() / npq
+        arpOffAt = now + (durataStep * cfg.gate.coerceIn(5, 100) / 100.0).toLong()
+    }
+
+    /** Note su cui sale l'arpeggio: i chord tone, oppure la scala del passo. */
+    private fun ammesseArp(): AllowedNotes? {
+        val steps = progression.steps
+        if (steps.isEmpty()) return null
+        val step = steps[lastStepIndex.coerceIn(0, steps.size - 1)]
+        return if (config.arp.soloAccordo) cache.getAccordo(step.chord)
+               else cache.get(step.chord.root, step.scale)
+    }
+
+    private fun spegniArp() {
+        if (arpNota >= 0) {
+            out.noteOff(config.voices[0].channel, arpNota)
+            arpNota = -1
+        }
+    }
+
+    // ------------------------------------------------------------- voicing
+
+    /**
+     * Spec §15. Qui il musicista e' la **lead**: le voci generate stanno
+     * sempre sotto la sua nota, e vengono dai gradi dell'accordo previsti dal
+     * tipo di voicing. Non serve ai soli — quello e' l'armonizzatore — ma agli
+     * stacchi di sezione e agli accompagnamenti.
+     */
+    private fun onLeadVoicing(note: Int, vel: Int, now: Long) {
+        vocLeadPrec = vocLead
+        vocLead = note
+        vocLeadVel = vel
+        vocLeadAt = now
+        vocRifatto = false
+        if (muted || lastBreath < config.breathGate) return
+
+        applyStep(transport.quarto(now))
+        val cfg = config.voicing
+        val fuori = voicer.estranea(note, passoCorrente(), cfg.tipo)
+        val muto = !qualcosaInSuono()
+
+        // niente da tenere: al primo attacco si costruisce comunque, anche se
+        // la nota e' di passaggio
+        if (!fuori || muto) { emettiVoicing(now); return }
+
+        when (cfg.passaggio) {
+            ModoPassaggio.RIVOICING -> emettiVoicing(now)
+            ModoPassaggio.PLANING -> planing()
+            ModoPassaggio.TIENI -> {}                 // il voicing resta fermo
+            ModoPassaggio.AUTO -> {}                  // decide la soglia, nel tick
+        }
+    }
+
+    /**
+     * Cambio di accordo con la lead tenuta, e scadenza della soglia nel modo
+     * automatico: sotto soglia sei di passaggio, sopra ti stai fermando.
+     */
+    private fun tickVoicing(now: Long) {
+        if (vocLead < 0 || muted) return
+
+        if (transport.running) {
+            val q = transport.quarto(now)
+            if (progression.stepIndexAt(q) != lastStepIndex) {
+                applyStep(q)
+                emettiVoicing(now)
+                return
+            }
+        }
+
+        val cfg = config.voicing
+        if (cfg.passaggio != ModoPassaggio.AUTO || vocRifatto) return
+        if ((now - vocLeadAt) / 1_000_000 < cfg.sogliaMs()) return
+        if (!voicer.estranea(vocLead, passoCorrente(), cfg.tipo)) return
+        vocRifatto = true
+        emettiVoicing(now)
+    }
+
+    /**
+     * Ricostruisce e manda **solo la differenza fra i due insiemi**: una nota
+     * che c'era e c'e' ancora non si riarticola, qualunque posizione occupi nel
+     * nuovo voicing.
+     *
+     * E' la differenza fra il movimento minimo calcolato e quello che si sente.
+     * Su `Dm7 -> G7` un rootless A tiene la `E` e sposta la `C` sulla `B`: se
+     * confrontassi posizione per posizione riattaccherei quattro note per
+     * spostarne una.
+     */
+    private fun emettiVoicing(now: Long) {
+        val lead = vocLead
+        if (lead < 0) { spegniVoicing(); return }
+        val passo = passoCorrente()
+        val n = voicer.costruisci(lead, passo, config.voicing, vocNote, vocLeadPrec)
+
+        // 1. spegni quello che non fa piu' parte dell'insieme
+        for (i in vocNote.indices) {
+            val v = vocNote[i]
+            if (v < 0) continue
+            if (!nelNuovoVoicing(v, n)) {
+                out.noteOff(canaleVoc(i), v)
+                vocNote[i] = -1
+            }
+        }
+        // 2. accendi quello che non c'era, su una posizione libera
+        for (k in 0 until n) {
+            val nuova = voicer.note[k]
+            if (nuova < 0 || inSuono(nuova)) continue
+            val slot = slotLibero()
+            if (slot < 0) continue
+            if (config.initialExpression > 0) sendCcThinned(canaleVoc(slot), 11,
+                config.initialExpression * config.expressionScalePercent / 100, now)
+            out.noteOn(canaleVoc(slot), nuova, vocLeadVel)
+            vocNote[slot] = nuova
+        }
+    }
+
+    private fun nelNuovoVoicing(nota: Int, n: Int): Boolean {
+        for (k in 0 until n) if (voicer.note[k] == nota) return true
+        return false
+    }
+
+    private fun inSuono(nota: Int): Boolean {
+        for (v in vocNote) if (v == nota) return true
+        return false
+    }
+
+    private fun slotLibero(): Int {
+        for (i in vocNote.indices) if (vocNote[i] < 0) return i
+        return -1
+    }
+
+    /**
+     * Planing: tutto il voicing si muove parallelo alla lead, anche fuori
+     * dall'accordo. E' il suono soli da big band, e l'unico modo che sospende
+     * la regola dei gradi — per questo e' una scelta dichiarata.
+     */
+    private fun planing() {
+        val d = vocLead - vocLeadPrec
+        if (d == 0 || vocLeadPrec < 0) return
+        for (i in vocNote.indices) {
+            val v = vocNote[i]
+            if (v < 0) continue
+            val nuova = (v + d).coerceIn(0, 127)
+            if (nuova == v) continue
+            out.noteOff(canaleVoc(i), v)
+            out.noteOn(canaleVoc(i), nuova, vocLeadVel)
+            vocNote[i] = nuova
+        }
+    }
+
+    private fun spegniVoicing() {
+        for (i in vocNote.indices) if (vocNote[i] >= 0) {
+            out.noteOff(canaleVoc(i), vocNote[i])
+            vocNote[i] = -1
+        }
+    }
+
+    private fun qualcosaInSuono(): Boolean {
+        for (v in vocNote) if (v >= 0) return true
+        return false
+    }
+
+    private fun canaleVoc(i: Int): Int =
+        CANALE_VOCE_BASE + (i % vocCanali.coerceAtLeast(1))
+
+    /** Il passo della progressione a cui il motore e' sintonizzato adesso. */
+    private fun passoCorrente(): ChordStep {
+        val steps = progression.steps
+        if (steps.isEmpty()) return ChordStep(Chord(0, ChordQuality.MAJ), Scales.IONICA, 4)
+        return steps[lastStepIndex.coerceIn(0, steps.size - 1)]
+    }
+
+    /** Un'altra nota ancora tenuta, per la priorita' all'ultima. */
+    private fun altraTenuta(): Int {
+        for (i in 0 until tracker.capacity)
+            if (tracker.isActive(i)) return tracker.melodyAt(i)
+        return -1
+    }
+
+    /** Le note del voicing in suono, col loro grado. Per il monitor. */
+    fun voicingInSuono(): String = voicer.descrizione(passoCorrente())
+
     // ------------------------------------------------------------ utilità
 
     private fun forwardCc(num: Int, value: Int, now: Long) {
@@ -252,6 +650,10 @@ class Harmonizer(
     }
 
     fun panic() {
+        spegniArp()
+        spegniVoicing()
+        arpSorgente = -1
+        vocLead = -1
         for (i in 0 until tracker.capacity) tracker.close(i)
         for (ch in intArrayOf(config.leadChannel, *config.voices.map { it.channel }.toIntArray())) {
             out.cc(ch, 123, 0)

@@ -63,6 +63,22 @@ java -cp "out:$K/lib/kotlin-stdlib.jar" harmonizer.core.DemoScaleKt
 Altri banchi: `DemoKt` (verifiche musicali), `DemoEstraneeKt` (note fuori scala),
 `BenchKt` (costo per nota).
 
+Banco degli **effetti** — armonizzatore a più voci, arpeggiatore e voicer
+(doc §14, §15). Serve anche `Fx.kt`, `Voicing.kt`, `Runtime.kt` e
+`Harmonizer.kt`, che di Android non sanno nulla:
+
+```bash
+cd ~/Downloads/aerofoni/harmonizer
+K="/Applications/Android Studio.app/Contents/plugins/Kotlin/kotlinc"
+java -cp "$K/lib/kotlin-compiler.jar" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
+  -nowarn -d outfx core/src/Harmony.kt core/src/Scales.kt core/src/DemoFx.kt \
+  android/app/src/main/java/harmonizer/app/Fx.kt \
+  android/app/src/main/java/harmonizer/app/Voicing.kt \
+  android/app/src/main/java/harmonizer/app/Runtime.kt \
+  android/app/src/main/java/harmonizer/app/Harmonizer.kt
+java -cp "outfx:$K/lib/kotlin-stdlib.jar" harmonizer.app.DemoFxKt
+```
+
 ### 2.1 Prove dal Mac, con l'AE-20 collegato via USB
 
 Con l'AE-20 collegato al Mac, CoreMIDI vede le porte `AE-20 MIDI IN1` (verso
@@ -152,10 +168,7 @@ cambiare nel codice a seconda della risposta.
 ### 4.0 Esiti delle prove del 27/11/2026
 
 Prove fatte dal Mac (§2.1) sulla scena utente 101 (§3.2), con prova e
-contro-prova dove indicato. I test 5 e 6 sono quelli della procedura guidata
-del branch `vista-fx` (polifonia su una parte con `CC127`, otto voci di
-voicing); qui sotto, in questa versione della guida, corrispondono al
-«Test 5 — polifonia».
+contro-prova dove indicato.
 
 | Test | Esito | Prova e contro-prova |
 |---|---|---|
@@ -237,7 +250,7 @@ voce, bypassando `sendCcThinned`.
 `initialExpression = 100`, `mirrorCCs = intArrayOf(2, 11, 1)`: **non ancora
 applicata**, in attesa di decisione di Nic. Anche la procedura guidata dell'app
 manda solo CC11 prima delle note (`scanCanali` e `provaLegato` in
-`MainActivity.kt`; sul branch `vista-fx` anche `provaPoly` e `provaVoicing`):
+`MainActivity.kt`, e anche `provaPoly` e `provaVoicing`):
 con questo strumento quelle prove non suonerebbero.
 
 ### Test 3 — mappa canali e parti
@@ -250,7 +263,7 @@ ciascun `VoiceConfig`. Se rispondono meno di quattro parti melodiche, ridurre il
 numero di voci.
 
 **Esito 27/11/2026: rispondono i canali 1–4, il canale 5 no.** Restano tre
-parti di armonia (canali 2, 3, 4). Il voicer (branch `vista-fx`) usa i canali
+parti di armonia (canali 2, 3, 4). Il voicer usa i canali
 2–5 (`CANALE_VOCE_BASE = 2`, `PARTI_ARMONIA = 4`). Come adattare il codice è
 **una decisione di Nic ancora senza risposta**.
 
@@ -289,21 +302,61 @@ Attenzione: il bend è **per canale**, quindi ogni voce deve stare su un canale
 proprio. Se il test 3 ha mostrato meno canali disponibili del previsto, ridurre
 le voci di conseguenza.
 
-### Test 5 — polifonia (non nel wizard, da fare a mano)
+### Test 5 e 6 — polifonia e voicing (ora nel wizard)
+
+Doc §15.5. Sono gli ultimi due passi della procedura guidata.
+
+**Test 5**: l'app manda `CC127` sulla parte 2 e poi quattro note insieme.
+
+| Esito | Significato | Azione |
+|---|---|---|
+| **sì** | la parte accetta la polifonia via CC | niente. Il voicer può superare le quattro voci |
+| **no** | la parte resta mono | controllare `Unison Switch` = Off (con ON forza il mono, doc §2.5). Se non basta, preparare la scena con `Mono/Poly` = POLY, oppure tenere il voicer a 4 voci — una per parte |
+
+**Test 6**: otto note di voicing, due per parte su ch2–ch5, distribuite come le
+distribuisce l'effetto.
+
+| Esito | Azione |
+|---|---|
+| **sì** | il massimo di 8 voci è utilizzabile |
+| **no** | contare quante se ne sentono e abbassare il massimo nella vista effetti. Annotare il numero qui |
+
+Alla fine il wizard rimette `CC126`: il mono serve agli altri due effetti.
+
+**Esito 27/11/2026** (prove dal Mac, §4.0):
+- Test 5 = **sì**: `CC127` mette una parte in poly, e una sola parte suona
+  quattro note insieme.
+- `CC126` rimette la parte in mono **solo con valore 1**: con valore 0 l'AE-20
+  non cambia niente. Il codice manda `CC126` con valore 0 (`concludi()` in
+  `MainActivity.kt` e il cambio di effetto, invariante 13 in §5): così le parti
+  restano in poly. Correzione **non ancora applicata**, in attesa di decisione
+  di Nic.
+- Test 6: otto note insieme non si contano a orecchio. Sei note sulle parti
+  2–4, due per parte, entrate una al secondo, suonano tutte insieme. Più di sei
+  non è stato provato. Le due note del canale 5 non possono suonare (test 3).
+
+### Test 7 — polifonia dell'armonizzatore (non nel wizard, da fare a mano)
 
 Non documentata da Roland. Suonare tenendo più note con tutte le voci attive e
 verificare a quante voci simultanee le note iniziano a essere tagliate. Impostare
 `VoiceTracker(maxNotes, maxVoices)` in `Harmonizer.kt` di conseguenza.
 
-**Esito parziale 27/11/2026** (prove dal Mac, non suonando):
-- `CC127` mette una parte in poly, e una sola parte suona quattro note insieme.
-- `CC126` rimette la parte in mono **solo con valore 1**: con valore 0 l'AE-20
-  non cambia niente. Il codice del branch `vista-fx` manda `CC126` con valore 0
-  (`concludi()` in `MainActivity.kt` e il cambio di effetto, §5 invariante 13
-  della guida su quel branch): così le parti restano in poly. Correzione
-  **non ancora applicata**, in attesa di decisione di Nic.
-- Sei note sulle parti 2–4, due per parte, suonano insieme. Più di sei non è
-  stato provato.
+Con la vista effetti il numero di voci si cambia dall'app (1–4), quindi la
+taratura è immediata: alzare le voci finché qualcosa si taglia.
+
+### Test 6 — arpeggiatore (non nel wizard, da fare a mano)
+
+Doc §14.3. Tre cose che solo lo strumento può dire:
+
+| Cosa | Come | Se va male |
+|---|---|---|
+| **il riattacco suona** | `fx` → `arpeggiator`, 1/8, `BATT. 1`, tenere una nota | se le note dell'arpeggio si legano senza attacco, allungare la pausa fra note-off e note-on: in `Harmonizer.tickArp` il note-off precede immediatamente il note-on, servirebbe qualche ms in mezzo — cioè anticipare lo spegnimento al tick prima |
+| **fino a dove si può spingere** | salire di articolazione: 1/16, sestine, settimine, 1/32 | se compaiono note mangiate o timing sporco, il limite è quello: annotarlo. Prima di dare la colpa all'app, guardare i µs nella riga di stato |
+| **il gate giusto** | provare 25%, 55%, 85% | col gate alto le code si sovrappongono e l'arpeggio impasta; col gate basso, con un tone a release lunga, non cambia niente |
+
+Se il **timing è irregolare** e non è l'articolazione: il clock sta a 2 ms
+(`Clock.kt`), quindi la colpa non è della risoluzione. Sospettare l'ottimizzazione
+batteria (doc §9.3) e il trasporto USB.
 
 ---
 
@@ -330,6 +383,23 @@ li deve conoscere.
    manda anche il Release Value.
 8. **La voce conserva il proprio grado alla riaccordatura**, e se la nota
    risultante è invariata non si invia nulla.
+9. **Il voicer manda solo la differenza fra i due insiemi.** Una nota che c'era
+   e c'è ancora non si riarticola, qualunque posizione occupi nel nuovo
+   voicing. Confrontare posizione per posizione fa riattaccare quattro note per
+   spostarne una: vedi doc §15.3.
+10. **Nel voicer nessuna voce sta sopra o pari alla tua nota**, e due voci non
+    stanno mai sulla stessa nota. La prima è la definizione di lead, la seconda
+    è garantita dall'ordine strettamente discendente della DP — non da una
+    deduplica dopo.
+11. **L'arpeggio manda il note-off prima del note-on.** È l'unico modo di ottenere
+   un riattacco con `Legato Retrigger Interval = OFF`, che all'armonia serve
+   invece per spostarsi senza attaccare. Invertire l'ordine trasforma
+   l'arpeggio in un glissando.
+12. **Un effetto solo alla volta, tutti memorizzati.** Due catene in serie
+    raddoppiano il lavoro sul percorso della nota; le configurazioni però
+    stanno tutte nel brano, e cambiare effetto non ne perde nessuna.
+13. **`CC126/127` si inviano solo sul cambio di effetto**, non a ogni tocco, e
+    solo sui canali 2–5.
 
 ---
 
@@ -337,8 +407,30 @@ li deve conoscere.
 
 - `minDurationGate` e `breathGate` esistono in `HarmConfig` ma non hanno
   interfaccia: aggiungere due controlli in una schermata impostazioni.
-- Nessuna schermata per configurare le voci (gradi, registro, modo di selezione,
-  canale): oggi si cambiano solo nel codice, in `HarmConfig.voices`.
+- Nella vista effetti si configurano voci, modo e gradi; il **registro
+  dell'armonizzatore** (`voiceLow`/`voiceHigh`, oggi 48–96) e i canali restano
+  nel codice. Il voicer ha il suo registro nell'interfaccia.
+- L'unico vincolo fra tipo e altri parametri è `TipoVoicing.vociMin`, e serve ai
+  drop. Attenzione a non rimetterne altri per gusto: sono già stati tolti due
+  volte. Un tetto alle voci vieta i raddoppi d'ottava, che sono musica
+  legittima; un limite all'apertura vieta di spaziare un ordine di gradi che
+  nessun altro tipo offre (doc §15.4).
+- **I nomi dei tipi**: «shell stretto/largo» e «corale stretto/largo» si
+  chiamano come una spaziatura ma differiscono per ordine dei gradi. Accanto a
+  un parametro di apertura la coppia si legge male. Rinominarli per l'ordine
+  toglierebbe l'ambiguità — è una decisione da prendere, non un bug.
+- **Rootless auto**: alternare A e B scegliendo quella che si voice-leada
+  meglio. Oggi la scelta è manuale, e con la lead sul grado alto la struttura è
+  costretta un'ottava sotto (doc §15.6).
+- Il voicer non ha ancora una prova a schermo sul telefono: compila e passa il
+  banco su JVM, ma il pannello non è stato guardato.
+- Nei modi non fissi ogni voce ha il proprio intervallo di gradi, quindi con
+  fasce disgiunte non si incrociano. Se invece si sovrappongono di proposito,
+  due voci possono capitare sullo stesso grado: ognuna decide da sé, non c'è
+  una scelta coordinata.
+- Il pulsante `test` e quello `fx` convivono nella riga di navigazione. Finiti i
+  test di connessione, togliere la voce `test` da `MainActivity.buildPrincipale`
+  e restano tre pulsanti come prima.
 - La scaletta non ha import/export: vive solo nelle preferenze del telefono.
 - Nella striscia qualità del selettore, `triade` viene prima di `7`: in contesto
   jazz converrebbe l'ordine inverso (`ChordPicker.qualitaDisponibili`).
