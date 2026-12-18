@@ -3,7 +3,9 @@ package harmonizer.app
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
@@ -70,8 +72,24 @@ class MainActivity : Activity() {
 
         contenitore = FrameLayout(this).apply { setBackgroundColor(Pal.bg) }
         setContentView(contenitore)
+        fondoContinuo()
         mostraPrincipale()
         tickLoop()
+    }
+
+    /**
+     * Anche il fondo dello schermo e' nostro. Lasciata al telefono, la barra
+     * dei gesti si dipinge da se' — qui bianca — e chiude l'app con una riga
+     * chiara. Trasparente, e con lo stesso fondo delle viste dietro, il
+     * tratto dei gesti galleggia sullo scuro e non si vede piu' il taglio.
+     *
+     * Il contrasto forzato va spento: da API 29, sotto una barra trasparente
+     * il sistema rimetterebbe un velo chiaro per staccarla dal contenuto.
+     */
+    private fun fondoContinuo() {
+        window.setBackgroundDrawable(ColorDrawable(Pal.bg))
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     }
 
     override fun onDestroy() {

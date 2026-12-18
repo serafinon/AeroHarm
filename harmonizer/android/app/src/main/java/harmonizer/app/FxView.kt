@@ -721,8 +721,15 @@ class SlitterGradi(ctx: Context) : View(ctx) {
         val yBasso = yDi(basso(col))
         val dAlto = kotlin.math.abs(y - yAlto)
         val dBasso = kotlin.math.abs(y - yBasso)
-        if (min(dAlto, dBasso) <= toll)
-            return if (dAlto <= dBasso) Presa.ALTO else Presa.BASSO
+        if (min(dAlto, dBasso) <= toll) {
+            // a capi coincidenti le due distanze sono identiche: si prende il
+            // capo che ha ancora dove andare. Al soffitto l'alto e' fermo —
+            // prenderlo sempre vorrebbe dire una barra su +8va che non si
+            // muove piu', perche' l'alto non sale e non scende sotto il basso.
+            if (dAlto == dBasso)
+                return if (alto(col) >= GRADO_MAX) Presa.BASSO else Presa.ALTO
+            return if (dAlto < dBasso) Presa.ALTO else Presa.BASSO
+        }
         return if (y in yAlto..yBasso) Presa.CORPO else Presa.NESSUNA
     }
 
