@@ -32,7 +32,7 @@ enum class FxTipo(val etichetta: String) {
     }
 }
 
-/** Una parte per voce, dalla 2 in avanti: la 1 e' la melodia. Spec §3. */
+/** Le parti delle voci partono dalla 2: la 1 e' la melodia. Spec §3. */
 const val MAX_VOCI = 4
 const val CANALE_VOCE_BASE = 2
 

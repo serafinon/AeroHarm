@@ -53,6 +53,10 @@ class MainActivity : Activity() {
         super.onCreate(s)
         midi = MidiEngine(this, ::onMidiEvent) { m -> ui.post { logLine(m) } }
         harm = Harmonizer(midi)
+        // l'apertura e' asincrona: quello che si manda prima va perso
+        midi.onCollegato = { ui.post {
+            midi.resetChannels(intArrayOf(1, 2, 3, 4, 5)); harm.riallineaStrumento()
+        } }
         setlist = Setlist.carica(this)
         caricaBrano(0, richiamaScena = false)
         midi.start()
@@ -128,6 +132,8 @@ class MainActivity : Activity() {
         if (richiamaScena) b.scena?.let {
             midi.selezionaScena(harm.config.leadChannel, ScenaAE20.MSB, it.lsb(), it.numero)
             logLine("Scena AE-20: ${it.etichetta()}")
+            // la scena riporta il suo Mono/Poly: si rimanda quello del brano
+            harm.riallineaStrumento()
         }
     }
 
@@ -364,7 +370,7 @@ class MainActivity : Activity() {
                 setTextColor(Pal.warn); textSize = 14f; setPadding(4, 10, 4, 8)
             })
             addView(testuale("collega") {
-                midi.openFirst(); midi.resetChannels(intArrayOf(1, 2, 3, 4, 5))
+                midi.openFirst()
             }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         root.addView(sezioneCollega)
@@ -618,7 +624,7 @@ class MainActivity : Activity() {
         "Test 3 — stessa nota su ch1, ch2, ch3, ch4, ch5.\nHai sentito TUTTI e cinque?" to { scanCanali() },
         "Test 4 — due note sovrapposte sulla parte di armonia.\nHai sentito un NUOVO ATTACCO?" to { provaLegato(2) },
         "Test 5 — POLY: mando CC127 sulla parte 2, poi quattro note insieme.\nLe senti tutte e QUATTRO?" to { provaPoly(2) },
-        "Test 6 — otto note di voicing, due per parte su ch2-ch5.\nLe senti tutte e OTTO?" to { provaVoicing() }
+        "Test 6 — otto note di voicing, distribuite su ch2-ch4.\nLe senti tutte e OTTO?" to { provaVoicing() }
     )
 
     private val chiavi = listOf("MIDI Ctrl Sound On", "MIDI Ctrl Sound Off", "nota nuda",
@@ -664,13 +670,13 @@ class MainActivity : Activity() {
             "  Legato senza retrigger ok: via §7.1.\n" else "  Il legato riattacca: usa il bend, §7.2.\n")
         sb.append(if (esiti["poly su una parte"] == "sì")
             "  CC127 funziona: il voicing puo' superare le quattro voci.\n"
-        else "  La parte resta mono: massimo 4 voci nel voicing, una per parte.\n" +
+        else "  La parte resta mono: massimo 3 voci nel voicing, una per parte.\n" +
              "  Controlla Unison Switch = Off, e se serve prepara la scena in POLY.\n")
         sb.append(if (esiti["otto voci"] == "sì")
             "  Polifonia: otto voci passano.\n"
         else "  Otto voci non passano: abbassa il massimo nel voicing.\n")
-        // si rimette il mono, che e' quello che serve all'armonizzatore
-        for (c in 2..5) midi.cc(c, 126, 0)
+        // le prove hanno messo delle parti in poly: si torna a quello del brano
+        harm.riallineaStrumento()
         lblDomanda.text = "Procedura conclusa. Risultati qui sotto."
         logLine(sb.toString())
     }
@@ -698,7 +704,7 @@ class MainActivity : Activity() {
     }
 
     /**
-     * La polifonia con un voicing vero: otto note, due per parte, distribuite
+     * La polifonia con un voicing vero: otto note, distribuite
      * come le distribuisce l'effetto. Serve a tarare il massimo di voci, che
      * nessun documento Roland dichiara.
      */

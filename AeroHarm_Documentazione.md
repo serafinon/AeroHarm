@@ -93,9 +93,10 @@ nota preceduta da CC2 = 100 suona.
 Rate/Depth/Delay (relativi, `00–40–7F` = −64…0…+63) · `CC84` Portamento Control ·
 `CC91/93` Reverb/Chorus Send · `CC126/127` Mono/Poly.
 
-`CC126/127` **li usa l'app**: il voicer manda `CC127` alle parti di armonia
-quando le voci sono piu' delle parti disponibili, e `CC126` quando si torna agli
-altri effetti, che il legato senza retrigger lo vogliono mono (§5).
+`CC126/127` **li usa l'app**: manda `CC127` alle parti che devono portare piu'
+voci insieme — tutte nel voicer oltre le tre voci, la sola parte 2
+nell'armonizzatore a quattro voci — e `CC126` alle altre, che il legato senza
+retrigger lo vogliono mono (§5).
 
 ⚠️ **`CC126` funziona solo con valore 1** (verificato il 27/11/2026). La MIDI
 Implementation dichiara il valore «mono number» 0–16, ma con valore 0 l'AE-20
@@ -669,8 +670,8 @@ scena «Taking Lead»: `Tx Channel` 16, parti 2–5 accese, Mono, `Legato Switch
 On, `Unison Switch` Off. Timbri e `Legato Retrigger Interval` non impostati.
 Dettagli in `AeroHarm_Continuazione.md` §3.2.
 
-Per i brani che usano il **voicer con piu' di quattro voci** serve una scena in
-cui le parti 2-5 accettino la polifonia: `Unison Switch` **Off** (con ON la parte
+Per i brani che usano il **voicer con piu' di tre voci**, o l'armonizzatore
+a quattro, serve una scena in cui le parti 2-4 accettino la polifonia: `Unison Switch` **Off** (con ON la parte
 e' forzata mono, §2.5) e, se `CC127` non basta, `Mono/Poly` **POLY** gia' nella
 scena. Il resto identico.
 
@@ -698,8 +699,8 @@ sì/no e ricava da sola la configurazione. Sette passi:
 7. **Test 4** — due note sovrapposte sulla parte di armonia. Nuovo attacco?
    → decide fra legato (§5 via primaria) e pitch bend (via alternativa).
 8. **Test 5** — `CC127` e quattro note insieme su una sola parte.
-   → dice se il voicer puo' superare le quattro voci (§15.5).
-9. **Test 6** — otto note di voicing, due per parte su ch2-ch5.
+   → dice se il voicer puo' superare le tre voci (§15.5).
+9. **Test 6** — otto note di voicing su ch2-ch4.
    → tara il massimo di voci, che nessun documento Roland dichiara.
 
 Alla fine la procedura rimette `CC126` sulle parti di armonia: il mono e' quello
@@ -710,11 +711,10 @@ Alla fine l'app stampa nel monitor la configurazione ricavata.
 **Prove del 27/11/2026**, fatte dal Mac con gli stessi messaggi
 (`AeroHarm_Continuazione.md` §4.0): test 1b sì, test 2 solo con CC2, test 3
 canali 1–4 sì e canale 5 no, test 4 non deciso, test 5 sì, test 6 sei note
-sì. Tre difetti della procedura guidata emersi dalle prove, **non ancora
+sì. Due difetti della procedura guidata emersi dalle prove, **non ancora
 corretti**: le prove dei test 3, 4, 5 e 6 mandano CC11 e non CC2 prima delle
-note, quindi con questo strumento non suonano; la procedura considera tutti e
-cinque i canali; e alla fine rimette il mono con `CC126` valore 0, che l'AE-20
-ignora.
+note, quindi con questo strumento non suonano; e il test 3 prova anche il
+canale 5. Il terzo, `CC126` con valore 0 alla fine, è corretto dal 29/12/2026.
 
 ---
 
@@ -734,8 +734,9 @@ quattro incognite, la taratura di `maxVoices`, e la scelta fra legato e bend.
 Il 27/11/2026 le prove dal Mac hanno chiuso il test 1 (topologia valida), il
 test 2 (serve CC2) e il test 3 (canali 1–4). Restano aperti: il test 4 (legato
 o bend), la polifonia oltre sei note, la prova dell'app sul telefono con lo
-strumento, e le modifiche al codice che gli esiti richiedono (voci di armonia sui soli canali 2–4, `CC126` con valore 1). Le
-modifiche al codice aspettano una decisione di Nic.
+strumento, e la correzione della procedura guidata (§11). Le altre modifiche
+richieste dagli esiti sono nel codice dal 29/12/2026: fiato alla melodia, voci
+sui canali 2–4, `CC126` con valore 1.
 
 **Non implementato per scelta**: pilotaggio SysEx dell'armonia nativa (§1),
 `minDurationGate` e `breathGate` esistono nella configurazione ma non hanno
@@ -812,7 +813,7 @@ Formato delle preferenze: `v5`.
 
 | Parametro | Valori |
 |---|---|
-| **voci** | 1–4 voci **di armonia**, una parte per voce dal canale 2 |
+| **voci** | 1–4 voci **di armonia** sui canali 2–4; la quarta condivide il 2 con la prima (§15.5) |
 | **movimento** | grado fisso · casuale · casuale alternato · movimento minimo |
 | **grado** | a grado fisso uno per voce; negli altri modi un intervallo **per voce** |
 
@@ -1197,11 +1198,11 @@ c'è niente da tenere.
 
 ### 15.5 Canali, polifonia e riattacco
 
-I canali di ricezione dell'AE-20 sono cinque e il primo è la melodia (§2.1),
-quindi le parti disponibili sono quattro. Il voicer ne vuole più di quattro.
+I canali dell'AE-20 che suonano sono quattro e il primo è la melodia (§2.1),
+quindi le parti disponibili sono tre. Il voicer ne vuole di più.
 
 **Una voce per parte finché le parti bastano**, poi più note sulla stessa parte,
-distribuite a giro: la voce *i* va sul canale `2 + (i mod 4)`. Con quattro voci o
+distribuite a giro: la voce *i* va sul canale `2 + (i mod 3)`. Con tre voci o
 meno il comportamento è identico a quello degli altri effetti; oltre, le parti
 devono accettare la polifonia, e l'app manda `CC127` — e `CC126` quando si torna
 agli altri effetti, perché il legato senza retrigger vuole il mono.
@@ -1214,7 +1215,7 @@ guadagno:
   riattacca, non striscia;
 - espressione e bend agiscono **per parte**, quindi tutte le voci seguono il tuo
   fiato e il tuo morso *identicamente*. Con una voce per canale bisognerebbe
-  specchiare i CC su cinque canali e sperare che arrivino insieme;
+  specchiare i CC su tanti canali e sperare che arrivino insieme;
 - e comunque le note comuni non riarticolano affatto (§15.3), quindi il
   riattacco si sente solo dove la nota cambia davvero.
 
@@ -1223,16 +1224,18 @@ dichiara: la tarano i test 5 e 6 della procedura guidata.
 
 **Esiti del 27/11/2026** (prove dal Mac, `AeroHarm_Continuazione.md` §4.0):
 - il **canale 5 non suona**: le parti di armonia che suonano sono tre (canali
-  2–4), non quattro. Con la distribuzione `2 + (i mod 4)` le voci che cadono sul
-  canale 5 restano mute;
+  2–4), non quattro;
 - `CC127` mette davvero una parte in poly: quattro note insieme sulla parte 2
   suonano;
-- `CC126` rimette il mono **solo con valore 1** (§2.2): l'app oggi manda il
-  valore 0, che l'AE-20 ignora;
+- `CC126` rimette il mono **solo con valore 1** (§2.2);
 - sei note sulle parti 2–4, due per parte, suonano insieme; più di sei non è
   stato provato.
 
-Le correzioni al codice che ne seguono aspettano una decisione di Nic.
+**Decisione di Nic, 29/12/2026:** l'armonizzatore resta a quattro voci su tre
+parti. La quarta divide il canale 2 con la prima, e solo quella parte va in
+poly: lì i cambi di accordo riattaccano. Con tre voci o meno tutto resta mono e
+legato. Il voicer usa gli stessi tre canali. Verificato con `DemoFx`, non
+ancora con lo strumento.
 
 ### 15.6 Cosa è verificato, e cosa manca
 

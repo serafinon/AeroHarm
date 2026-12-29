@@ -34,6 +34,11 @@ class Spia : MidiOut {
      */
     val cc2 = IntArray(17)
     val mute = ArrayList<String>()
+    /**
+     * Mono/Poly per canale, come lo tratta l'AE-20 (misurato il 27/11/2026):
+     * CC127 mette in poly, CC126 rimette in mono solo con valore 1, con 0 no.
+     */
+    val poly = BooleanArray(17)
     override fun noteOn(ch: Int, note: Int, vel: Int) {
         righe.add("on  ch$ch ${noteName(note)}($note) v$vel")
         noteAttive.getOrPut(ch) { mutableListOf() }.add(note)
@@ -46,6 +51,8 @@ class Spia : MidiOut {
     override fun cc(ch: Int, num: Int, value: Int) {
         if (num == 2) cc2[ch] = value
         if (num == 121) cc2[ch] = 0        // Reset All Controllers
+        if (num == 127) poly[ch] = true
+        if (num == 126 && value == 1) poly[ch] = false
     }
     override fun pitchBend(ch: Int, value14: Int) {}
     override fun aftertouch(ch: Int, value: Int) {}
@@ -545,6 +552,73 @@ fun main() {
             h.onNoteOff(72, 4 * NS)
         }
     }
+
+    // ------------------------------------ quattro voci su tre parti (2, 3, 4)
+    // Il canale 5 dell'AE-20 non suona (27/11/2026): la quarta voce va sul 2.
+    titolo("canali: quattro voci dell'armonizzatore su tre parti")
+    fun quattro(voci: Int, gradi: MutableList<Int> = mutableListOf(2, 4, 6, 1)) =
+        h.applicaFx(FxTipo.HARMONIZER, HarmonizerCfg(voci, SelectionMode.FIXED, gradi), ArpCfg())
+    spia = Spia(); h = Harmonizer(spia)
+    quattro(4); h.resync(NS); h.onNoteOn(60, 100, NS)
+    println("  canali: ${h.config.voices.map { it.channel }}  poly: ${(2..4).map { spia.poly[it] }}")
+    check(h.config.voices.map { it.channel } == listOf(2, 3, 4, 2))
+    check((2..5).map { spia.poly[it] } == listOf(true, false, false, false)) {
+        "poly solo la parte condivisa" }
+    check(spia.noteAttive[2]!!.size == 2) { "due voci sulla parte 2" }
+    h.onNoteOff(60, NS); check(spia.appese() == 0)
+    quattro(3)
+    check((2..4).none { spia.poly[it] }) { "con tre voci si torna in mono" }
+
+    titolo("canali: due voci sulla stessa nota della stessa parte")
+    // voce 1 e voce 4 sullo stesso grado: la nota si manda una volta sola, e
+    // si spegne solo quando non la tiene piu' nessuna delle due
+    spia = Spia(); h = Harmonizer(spia)
+    quattro(4, mutableListOf(2, 4, 6, 2)); h.resync(NS); h.onNoteOn(60, 100, NS)
+    check(spia.noteAttive[2]!!.size == 1) { "nota doppia: ${spia.noteAttive[2]}" }
+    h.onNoteOff(60, NS); check(spia.appese() == 0)
+    // due note tenute con la stessa armonia: lasciarne una non spegne l'altra
+    h.onNoteOn(60, 100, NS); h.onNoteOn(60 + 12, 100, NS)
+    h.onNoteOff(60, NS)
+    println("  dopo il rilascio della prima: ${spia.noteAttive}")
+    check(spia.noteAttive[2]!!.isNotEmpty())
+    h.onNoteOff(72, NS); check(spia.appese() == 0)
+
+    titolo("canali: cambi di accordo con quattro voci, nessuna nota persa o appesa")
+    spia = Spia(); h = Harmonizer(spia)
+    h.progression = Progression("prova", listOf(
+        ChordStep.battute(Chord(0, ChordQuality.MAJ), Scales.IONICA, 1, 4),
+        ChordStep.battute(Chord(3, ChordQuality.MAJ), Scales.IONICA, 1, 4),
+        ChordStep.battute(Chord(8, ChordQuality.MAJ), Scales.LIDIA, 1, 4)))
+    h.applicaFx(FxTipo.HARMONIZER, HarmonizerCfg(4, SelectionMode.VOICE_LEADING,
+        gradiMin = mutableListOf(1, 1, 1, 1), gradiMax = mutableListOf(4, 4, 4, 4)), ArpCfg())
+    h.transport.bpm = 240.0
+    h.resync(NS); h.onNoteOn(60, 100, NS)
+    for (ms in 1..12000 step 10) {
+        h.tick(NS + ms * 1_000_000L)
+        for (c in 2..4) {
+            val n = spia.noteAttive[c].orEmpty()
+            check(n.isNotEmpty()) { "canale $c muto a $ms ms" }
+            check(n.size == n.toSet().size) { "canale $c nota doppia a $ms ms: $n" }
+        }
+    }
+    h.onNoteOff(60, 20 * NS); check(spia.appese() == 0) { "appese: ${spia.noteAttive}" }
+
+    titolo("canali: il voicer sta sulle parti 2-4")
+    spia = Spia(); h = Harmonizer(spia)
+    h.applicaFx(FxTipo.VOICING, HarmonizerCfg(), ArpCfg(), VoicingCfg(TipoVoicing.CLOSE, 8))
+    h.resync(NS); h.onNoteOn(84, 100, NS)
+    println("  per canale: ${spia.noteAttive.mapValues { it.value.size }}")
+    check(spia.noteAttive[5].orEmpty().isEmpty()) { "note sul canale 5, che tace" }
+    check((2..4).sumOf { spia.noteAttive[it].orEmpty().size } == 8)
+    check((2..4).all { spia.poly[it] })
+    h.onNoteOff(84, NS); check(spia.appese() == 0)
+
+    titolo("canali: dopo il richiamo di una scena la polifonia si rimanda")
+    spia = Spia(); h = Harmonizer(spia)
+    quattro(4)
+    spia.poly.fill(false)                       // la scena riporta il suo Mono
+    h.riallineaStrumento()
+    check(spia.poly[2] && !spia.poly[3] && !spia.poly[4])
 
     println("\nTUTTO OK")
 }

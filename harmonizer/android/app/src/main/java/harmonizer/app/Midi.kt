@@ -41,6 +41,9 @@ class MidiEngine(
     private val outBuf = ByteArray(3)
     private val outLock = Any()
 
+    /** Chiamata quando la porta verso lo strumento e' aperta davvero. */
+    var onCollegato: () -> Unit = {}
+
     var connectedName: String? = null
         private set
 
@@ -86,6 +89,7 @@ class MidiEngine(
                     fromDevice?.connect(Receiver())
                 }
                 onLog("Collegato: $name  (in ${info.inputPortCount} / out ${info.outputPortCount})")
+                if (toDevice != null) onCollegato()
             } catch (e: Exception) {
                 onLog("Errore porte: ${e.message}")
             }

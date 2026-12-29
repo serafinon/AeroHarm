@@ -340,7 +340,7 @@ class FxView(private val act: Activity) {
             text = "Le voci escono dai gradi dell'accordo previsti dal tipo, stanno " +
                    "sempre sotto la tua nota e seguono il tuo fiato. Due voci non " +
                    "possono finire sulla stessa nota: se non c'e' posto suonano meno " +
-                   "note. Oltre 4 voci le parti vanno in POLY — piu' note sulla " +
+                   "note. Oltre 3 voci le parti vanno in POLY — piu' note sulla " +
                    "stessa parte — e le voci riattaccano invece di legare."
             setTextColor(Pal.dim); textSize = 12f
             setPadding(4, (18 * d.density).toInt(), 4, 0)

@@ -278,9 +278,13 @@ ciascun `VoiceConfig`. Se rispondono meno di quattro parti melodiche, ridurre il
 numero di voci.
 
 **Esito 27/11/2026: rispondono i canali 1–4, il canale 5 no.** Restano tre
-parti di armonia (canali 2, 3, 4). Il voicer usa i canali
-2–5 (`CANALE_VOCE_BASE = 2`, `PARTI_ARMONIA = 4`). Come adattare il codice è
-**una decisione di Nic ancora senza risposta**.
+parti di armonia (canali 2, 3, 4).
+
+**Decisione di Nic, 29/12/2026: l'armonizzatore resta a quattro voci su tre
+parti.** La quarta voce sta sul canale 2 insieme alla prima; solo in quel caso
+l'app mette la parte 2 in poly, e lì i cambi di accordo riattaccano la nota
+invece di legarla. Il voicer distribuisce le sue voci sui canali 2–4
+(`PARTI_ARMONIA = 3`). Verificato con `DemoFx`, **non ancora con lo strumento**.
 
 ### Test 4 — legato senza retrigger
 
@@ -325,10 +329,10 @@ Doc §15.5. Sono gli ultimi due passi della procedura guidata.
 
 | Esito | Significato | Azione |
 |---|---|---|
-| **sì** | la parte accetta la polifonia via CC | niente. Il voicer può superare le quattro voci |
-| **no** | la parte resta mono | controllare `Unison Switch` = Off (con ON forza il mono, doc §2.5). Se non basta, preparare la scena con `Mono/Poly` = POLY, oppure tenere il voicer a 4 voci — una per parte |
+| **sì** | la parte accetta la polifonia via CC | niente. Il voicer può superare le tre voci |
+| **no** | la parte resta mono | controllare `Unison Switch` = Off (con ON forza il mono, doc §2.5). Se non basta, preparare la scena con `Mono/Poly` = POLY, oppure tenere il voicer a 3 voci — una per parte |
 
-**Test 6**: otto note di voicing, due per parte su ch2–ch5, distribuite come le
+**Test 6**: otto note di voicing su ch2–ch4, distribuite come le
 distribuisce l'effetto.
 
 | Esito | Azione |
@@ -336,19 +340,17 @@ distribuisce l'effetto.
 | **sì** | il massimo di 8 voci è utilizzabile |
 | **no** | contare quante se ne sentono e abbassare il massimo nella vista effetti. Annotare il numero qui |
 
-Alla fine il wizard rimette `CC126`: il mono serve agli altri due effetti.
+Alla fine il wizard rimette le parti nel Mono/Poly che serve al brano attivo.
 
 **Esito 27/11/2026** (prove dal Mac, §4.0):
 - Test 5 = **sì**: `CC127` mette una parte in poly, e una sola parte suona
   quattro note insieme.
 - `CC126` rimette la parte in mono **solo con valore 1**: con valore 0 l'AE-20
-  non cambia niente. Il codice manda `CC126` con valore 0 (`concludi()` in
-  `MainActivity.kt` e il cambio di effetto, invariante 13 in §5): così le parti
-  restano in poly. Correzione **non ancora applicata**, in attesa di decisione
-  di Nic.
+  non cambia niente. Dal 29/12/2026 l'app manda il valore 1.
 - Test 6: otto note insieme non si contano a orecchio. Sei note sulle parti
   2–4, due per parte, entrate una al secondo, suonano tutte insieme. Più di sei
-  non è stato provato. Le due note del canale 5 non possono suonare (test 3).
+  non è stato provato. Dal 29/12/2026 la prova distribuisce le otto note sui
+  canali 2–4 (tre, tre e due).
 
 ### Test 7 — polifonia dell'armonizzatore (non nel wizard, da fare a mano)
 
@@ -413,8 +415,15 @@ li deve conoscere.
 12. **Un effetto solo alla volta, tutti memorizzati.** Due catene in serie
     raddoppiano il lavoro sul percorso della nota; le configurazioni però
     stanno tutte nel brano, e cambiare effetto non ne perde nessuna.
-13. **`CC126/127` si inviano solo sul cambio di effetto**, non a ogni tocco, e
-    solo sui canali 2–5.
+13. **`CC126/127` si inviano solo quando una parte cambia stato**, non a ogni
+    tocco, e solo sui canali 2–4. `CC126` va mandato con valore 1.
+14. **Dopo il collegamento e dopo il richiamo di una scena si chiama
+    `Harmonizer.riallineaStrumento`**: quello che l'app manda prima di essere
+    collegata va perso, e la scena riporta il suo Mono/Poly. Non verificato:
+    se l'AE-20 accetta i CC subito dopo il cambio di scena o serve una pausa.
+15. **Due voci sulla stessa parte possono tenere la stessa nota**: si accende
+    una volta e si spegne quando la lascia l'ultima (`accendiVoce`,
+    `spegniVoce`).
 
 ---
 

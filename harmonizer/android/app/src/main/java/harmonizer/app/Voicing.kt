@@ -21,8 +21,11 @@ import harmonizer.core.*
 /** Massimo di voci generate. Il tetto vero e' la polifonia dell'AE-20, non documentata. */
 const val MAX_VOCI_VOICING = 8
 
-/** Parti disponibili per l'armonia: canali 2-5, perche' l'AE-20 riceve su 1-5. */
-const val PARTI_ARMONIA = 4
+/**
+ * Parti disponibili per l'armonia: canali 2-4. Il manuale dice che l'AE-20
+ * riceve su 1-5, ma alla prova del 27/11/2026 il canale 5 non suona.
+ */
+const val PARTI_ARMONIA = 3
 
 /** Ampiezza massima fra la lead e la voce piu' bassa. */
 const val AMPIEZZA_MAX = 36

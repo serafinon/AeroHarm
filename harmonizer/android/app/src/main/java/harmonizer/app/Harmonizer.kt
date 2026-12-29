@@ -104,7 +104,15 @@ class Harmonizer(
     private var vocLeadAt = 0L
     private var vocRifatto = false
     private var vocCanali = 1
-    private var polyAttiva = false
+    /** Mono/Poly mandato a ogni parte: 0 mono, 1 poly, -1 non si sa. */
+    private val statoPoly = IntArray(PARTI_ARMONIA) { -1 }
+    /**
+     * Quante voci tengono ogni nota, per canale. Due voci sulla stessa parte
+     * possono arrivare alla stessa nota: si accende una volta sola e si spegne
+     * quando non la tiene piu' nessuna, altrimenti la prima che se ne va
+     * spegnerebbe anche l'altra.
+     */
+    private val tenute = Array(17) { IntArray(128) }
 
     /** Statistiche per la diagnostica. */
     var lastProcessNanos = 0L
@@ -146,7 +154,7 @@ class Harmonizer(
         if (slot >= 0) {
             for (v in config.voices.indices) {
                 val h = tracker.harmonyAt(slot, v)
-                if (h >= 0) out.noteOff(config.voices[v].channel, h)
+                if (h >= 0) spegniVoce(config.voices[v].channel, h)
             }
             tracker.close(slot)
         }
@@ -191,13 +199,13 @@ class Harmonizer(
     fun onPitchBend(value14: Int) {
         messagesIn++
         out.pitchBend(config.leadChannel, value14)
-        for (v in config.voices) out.pitchBend(v.channel, value14)
+        for (i in 0 until canaliInUso()) out.pitchBend(CANALE_VOCE_BASE + i, value14)
     }
 
     fun onAftertouch(value: Int) {
         messagesIn++
         out.aftertouch(config.leadChannel, value)
-        for (v in config.voices) out.aftertouch(v.channel, value)
+        for (i in 0 until canaliInUso()) out.aftertouch(CANALE_VOCE_BASE + i, value)
     }
 
     // -------------------------------------------------------------- comandi
@@ -286,7 +294,7 @@ class Harmonizer(
                                config.voiceLow, config.voiceHigh, CANALE_VOCE_BASE))
         else if (tipo == FxTipo.VOICING)
             // una voce per parte finche' le parti bastano; oltre, piu' note
-            // sulla stessa parte, che e' l'unico modo di superare il quattro
+            // sulla stessa parte, che e' l'unico modo di superare il tre
             List(vocCanali) { i ->
                 VoiceConfig("voicing ${i + 1}", listOf(Degrees.UNISON), SelectionMode.FIXED,
                             config.voiceLow, config.voiceHigh, CANALE_VOCE_BASE + i)
@@ -299,7 +307,8 @@ class Harmonizer(
             val insieme = if (h.modo == SelectionMode.FIXED) listOf(h.gradi[i])
                           else ruota(h.insiemeGradi(i), i)
             VoiceConfig("armonia ${i + 1}", insieme, h.modo,
-                        config.voiceLow, config.voiceHigh, CANALE_VOCE_BASE + i)
+                        config.voiceLow, config.voiceHigh,
+                        CANALE_VOCE_BASE + i % PARTI_ARMONIA)
         }
         for (s in states) s.reset()
         arpSeqNota = -1
@@ -308,19 +317,43 @@ class Harmonizer(
     }
 
     /**
-     * Le parti di armonia vanno in POLY solo quando il voicing chiede piu' voci
-     * delle parti disponibili; appena si torna agli altri effetti si rimette il
-     * MONO, che e' quello che il legato senza retrigger richiede (spec §5).
-     * Si invia solo sul cambio, non a ogni tocco.
+     * Una parte va in POLY solo se deve portare piu' voci insieme: tutte quelle
+     * del voicing quando le voci superano le parti, e nell'armonizzatore la
+     * sola parte che la quarta voce condivide con la prima. Le altre restano
+     * in MONO, che e' quello che il legato senza retrigger richiede (spec §5).
+     * Si invia solo quello che cambia, non a ogni tocco.
+     *
+     * CC126 va mandato con valore 1: con 0 l'AE-20 lo ignora.
      */
     private fun impostaPolifonia(tipo: FxTipo, v: VoicingCfg) {
         if (!config.impostaPolifonia) return
         val noteMax = v.voci + (if (v.tipo.raddoppiaLead) 1 else 0)
-        val serve = tipo == FxTipo.VOICING && noteMax > vocCanali
-        if (serve == polyAttiva) return
-        for (c in CANALE_VOCE_BASE until CANALE_VOCE_BASE + PARTI_ARMONIA)
-            out.cc(c, if (serve) 127 else 126, 0)
-        polyAttiva = serve
+        for (p in 0 until PARTI_ARMONIA) {
+            val serve = when (tipo) {
+                FxTipo.VOICING -> noteMax > vocCanali
+                FxTipo.HARMONIZER -> config.voices.size > PARTI_ARMONIA + p
+                else -> false
+            }
+            val stato = if (serve) 1 else 0
+            if (statoPoly[p] == stato) continue
+            statoPoly[p] = stato
+            if (serve) out.cc(CANALE_VOCE_BASE + p, 127, 0)
+            else out.cc(CANALE_VOCE_BASE + p, 126, 1)
+        }
+    }
+
+    /**
+     * Da chiamare quando lo strumento puo' non essere piu' come l'app lo
+     * ricorda: appena collegato, dopo il richiamo di una scena (che riporta il
+     * suo Mono/Poly) e dopo la procedura guidata. Spegne le voci e rimanda.
+     */
+    fun riallineaStrumento() {
+        flushHarmony()
+        spegniArp()
+        spegniVoicing()
+        for (c in lastCcSent) c.fill(-1)
+        statoPoly.fill(-1)
+        impostaPolifonia(config.fx, config.voicing)
     }
 
     private fun flushHarmony() {
@@ -329,7 +362,7 @@ class Harmonizer(
             for (v in config.voices.indices) {
                 val h = tracker.harmonyAt(i, v)
                 if (h >= 0) {
-                    out.noteOff(config.voices[v].channel, h)
+                    spegniVoce(config.voices[v].channel, h)
                     tracker.setHarmony(i, v, -1)
                 }
             }
@@ -337,6 +370,14 @@ class Harmonizer(
     }
 
     // ------------------------------------------------------------- armonia
+
+    private fun accendiVoce(ch: Int, nota: Int, vel: Int) {
+        if (tenute[ch][nota]++ == 0) out.noteOn(ch, nota, vel)
+    }
+
+    private fun spegniVoce(ch: Int, nota: Int) {
+        if (tenute[ch][nota] > 0 && --tenute[ch][nota] == 0) out.noteOff(ch, nota)
+    }
 
     private fun applyStep(quarto: Int) {
         val idx = progression.stepIndexAt(quarto)
@@ -354,7 +395,7 @@ class Harmonizer(
             val cfg = config.voices[v]
             val h = engine.harmonize(note, cfg, states[v], newPhrase = false) ?: continue
             garantisciFiato(cfg.channel, config.expressionScalePercent, now)
-            out.noteOn(cfg.channel, h, vel)
+            accendiVoce(cfg.channel, h, vel)
             tracker.setHarmony(slot, v, h)
         }
     }
@@ -383,8 +424,8 @@ class Harmonizer(
                 val cfg = config.voices[v]
                 val neu = engine.retune(melody, cfg, states[v]) ?: continue  // null = invariata
                 // legato: nuova nota PRIMA del note-off, spec §7.1
-                out.noteOn(cfg.channel, neu, vel)
-                out.noteOff(cfg.channel, old)
+                accendiVoce(cfg.channel, neu, vel)
+                spegniVoce(cfg.channel, old)
                 tracker.setHarmony(i, v, neu)
             }
         }
@@ -605,6 +646,9 @@ class Harmonizer(
         return false
     }
 
+    /** Le voci possono essere piu' dei canali: bend e aftertouch vanno per canale. */
+    private fun canaliInUso(): Int = minOf(config.voices.size, PARTI_ARMONIA)
+
     private fun canaleVoc(i: Int): Int =
         CANALE_VOCE_BASE + (i % vocCanali.coerceAtLeast(1))
 
@@ -678,6 +722,7 @@ class Harmonizer(
             out.cc(ch, 121, 0)
             // il 121 azzera i controller: quello che si credeva inviato non vale piu'
             lastCcSent[ch].fill(-1)
+            tenute[ch].fill(0)
         }
     }
 
