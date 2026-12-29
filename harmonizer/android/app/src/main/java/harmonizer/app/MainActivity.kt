@@ -2,6 +2,7 @@ package harmonizer.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -17,6 +18,8 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.OrientationEventListener
+import android.view.WindowManager
 import android.widget.*
 import harmonizer.core.*
 
@@ -48,6 +51,7 @@ class MainActivity : Activity() {
     private var branoAttivo = 0
     private var pickerDalCarosello = false
     private lateinit var orologio: OrologioFx
+    private lateinit var verso: OrientationEventListener
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
@@ -76,6 +80,10 @@ class MainActivity : Activity() {
 
         contenitore = FrameLayout(this).apply { setBackgroundColor(Pal.bg) }
         setContentView(contenitore)
+        // l'attributo keepScreenOn nel manifest vale per le viste, non per
+        // l'activity: li' non aveva effetto
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        verso = seguiVerso()
         fondoContinuo()
         mostraPrincipale()
         tickLoop()
@@ -94,6 +102,39 @@ class MainActivity : Activity() {
         window.setBackgroundDrawable(ColorDrawable(Pal.bg))
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+    }
+
+    /**
+     * Il telefono si usa anche a testa in giu', con la USB verso l'alto.
+     *
+     * `sensorPortrait` non basta: sui telefoni in cui la posizione capovolta
+     * e' disabilitata di fabbrica Android la propone ma non la applica. Si
+     * legge quindi l'inclinazione e si chiede il verso esplicito, che vale
+     * anche con la rotazione automatica bloccata.
+     *
+     * Di lato o in piano resta il verso di prima: fra i due c'e' un tratto
+     * morto di 60 gradi per parte, cosi' sul leggio non sfarfalla.
+     */
+    private fun seguiVerso() = object : OrientationEventListener(this) {
+        override fun onOrientationChanged(gradi: Int) {
+            val chiesto = when {
+                gradi == ORIENTATION_UNKNOWN -> return
+                gradi <= 60 || gradi >= 300 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                gradi in 120..240 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+                else -> return
+            }
+            if (requestedOrientation != chiesto) requestedOrientation = chiesto
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (verso.canDetectOrientation()) verso.enable()
+    }
+
+    override fun onStop() {
+        verso.disable()
+        super.onStop()
     }
 
     override fun onDestroy() {

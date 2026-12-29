@@ -762,14 +762,30 @@ il comportamento varia fra produttori.
 
 ### 12.2 Rotazione a testa in giù
 
-Il telefono sul leggio sta capovolto, con la USB verso l'alto. L'activity usa
-`screenOrientation="sensorPortrait"`: ruota fra verticale normale e capovolto
-seguendo il sensore, e **funziona anche con la rotazione automatica bloccata**
-nelle impostazioni di sistema.
+Requisito di Nic (ribadito il 29/12/2026): l'app deve funzionare anche con il
+telefono girato di 180°. Sul leggio sta capovolto, con la USB verso l'alto.
+
+L'activity legge l'inclinazione (`MainActivity.seguiVerso`) e chiede
+esplicitamente `PORTRAIT` o `REVERSE_PORTRAIT`. **Funziona anche con la
+rotazione automatica bloccata.** Di lato o in piano resta il verso di prima.
+
+⚠️ Fino al 29/12/2026 usava `screenOrientation="sensorPortrait"`, e **non
+funzionava**: dove la posizione capovolta è disabilitata di fabbrica
+(`mAllowAllRotations=false`) Android la propone ma non la applica.
 
 `configChanges` copre orientamento, dimensioni e layout, quindi al ribaltamento
 l'activity **non viene ricreata**: la connessione MIDI e lo stato del transport
 sopravvivono. Senza, ogni giro avrebbe scollegato lo strumento a metà pezzo.
+
+Lo schermo resta acceso con `FLAG_KEEP_SCREEN_ON`: l'attributo `keepScreenOn`
+nel manifest vale per le viste e sull'activity non aveva effetto.
+
+Verificato il 29/12/2026 nell'emulatore (Android 15), rotazione automatica
+bloccata: dritto, capovolto, di lato, in piano, inclinato come sul leggio; i
+tocchi rispondono, la vista aperta resta aperta, il processo e l'activity sono
+gli stessi. Con la fotocamera nello schermo, che da capovolto sta in basso, il
+contenuto si ferma sopra una fascia nera. **Non ancora provato sul telefono, né
+con l'AE-20 collegato durante il giro.**
 
 ---
 
