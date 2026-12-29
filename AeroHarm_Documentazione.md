@@ -126,6 +126,11 @@ nota iniettata resti muta finché non le si manda anche fiato o espressione**.
 **Esito 27/11/2026:** l'indizio era giusto, ma il controller che conta è
 **CC2 (Breath)**, non CC11: la nota suona solo se preceduta da CC2.
 
+Per questo l'app inoltra il fiato anche al canale della melodia, non solo alle
+voci, e prima di una nota manda un CC2 se il canale non ne ha ancora uno
+(29/12/2026, `Harmonizer.garantisciFiato`). Verificato con `DemoFx`, non ancora
+con lo strumento.
+
 ### 2.5 Legato senza retrigger
 
 Parametro di **tone**: `Legato Retrigger Interval`, valori `OFF` e `0–12`. Con
@@ -729,8 +734,7 @@ quattro incognite, la taratura di `maxVoices`, e la scelta fra legato e bend.
 Il 27/11/2026 le prove dal Mac hanno chiuso il test 1 (topologia valida), il
 test 2 (serve CC2) e il test 3 (canali 1–4). Restano aperti: il test 4 (legato
 o bend), la polifonia oltre sei note, la prova dell'app sul telefono con lo
-strumento, e le modifiche al codice che gli esiti richiedono (mirror di CC2 in
-`HarmConfig`, voci di armonia sui soli canali 2–4, `CC126` con valore 1). Le
+strumento, e le modifiche al codice che gli esiti richiedono (voci di armonia sui soli canali 2–4, `CC126` con valore 1). Le
 modifiche al codice aspettano una decisione di Nic.
 
 **Non implementato per scelta**: pilotaggio SysEx dell'armonia nativa (§1),

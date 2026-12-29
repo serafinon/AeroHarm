@@ -19,6 +19,9 @@ interface MidiOut {
     fun programChange(ch: Int, pc: Int) {}
 }
 
+/** Breath: il controller senza il quale l'AE-20 non suona. */
+const val CC_FIATO = 2
+
 data class HarmConfig(
     var leadChannel: Int = 1,
     var voices: List<VoiceConfig> = listOf(
@@ -40,8 +43,9 @@ data class HarmConfig(
     /** Registro delle voci di armonia e dell'arpeggio. */
     var voiceLow: Int = 48,
     var voiceHigh: Int = 96,
-    /** CC inoltrati alle voci: spec §8.5. */
+    /** CC inoltrati alla melodia e alle voci: spec §8.5. */
     var mirrorCCs: IntArray = intArrayOf(2, 11, 1),
+    /** CC2 mandato prima di una nota se il canale non ne ha ancora; 0 = mai. */
     var initialExpression: Int = 100,
     var expressionScalePercent: Int = 85,
     var thinMs: Int = 5,
@@ -114,6 +118,7 @@ class Harmonizer(
         val t0 = System.nanoTime()
         messagesIn++
 
+        garantisciFiato(config.leadChannel, 100, now)
         out.noteOn(config.leadChannel, note, vel)
 
         val slot = tracker.open(note, vel)
@@ -177,7 +182,7 @@ class Harmonizer(
 
         if (num == 2 || num == 11) lastBreath = value
 
-        // specchio dell'espressione verso le voci
+        // specchio dell'espressione verso la melodia e le voci
         if (config.mirrorCCs.contains(num)) {
             forwardCc(num, value, now)
         }
@@ -348,10 +353,7 @@ class Harmonizer(
         for (v in config.voices.indices) {
             val cfg = config.voices[v]
             val h = engine.harmonize(note, cfg, states[v], newPhrase = false) ?: continue
-            if (config.initialExpression > 0) {
-                sendCcThinned(cfg.channel, 11,
-                    config.initialExpression * config.expressionScalePercent / 100, now)
-            }
+            garantisciFiato(cfg.channel, config.expressionScalePercent, now)
             out.noteOn(cfg.channel, h, vel)
             tracker.setHarmony(slot, v, h)
         }
@@ -440,10 +442,7 @@ class Harmonizer(
         // Retrigger Interval = OFF la parte cambierebbe intonazione senza
         // riattaccare — che per l'armonia serve, per l'arpeggio no
         if (arpNota >= 0) out.noteOff(ch, arpNota)
-        if (config.initialExpression > 0) {
-            sendCcThinned(ch, 11,
-                config.initialExpression * config.expressionScalePercent / 100, now)
-        }
+        garantisciFiato(ch, config.expressionScalePercent, now)
         out.noteOn(ch, nota, arpVel)
         arpNota = nota
         val durataStep = transport.nanosPerQuarto() / npq
@@ -554,8 +553,7 @@ class Harmonizer(
             if (nuova < 0 || inSuono(nuova)) continue
             val slot = slotLibero()
             if (slot < 0) continue
-            if (config.initialExpression > 0) sendCcThinned(canaleVoc(slot), 11,
-                config.initialExpression * config.expressionScalePercent / 100, now)
+            garantisciFiato(canaleVoc(slot), config.expressionScalePercent, now)
             out.noteOn(canaleVoc(slot), nuova, vocLeadVel)
             vocNote[slot] = nuova
         }
@@ -630,6 +628,8 @@ class Harmonizer(
     // ------------------------------------------------------------ utilità
 
     private fun forwardCc(num: Int, value: Int, now: Long) {
+        // la melodia segue il fiato com'e': ne' scalata ne' diradata
+        inviaCc(config.leadChannel, num, value, now)
         for (v in config.voices) {
             val scaled = if (num == 11 || num == 2)
                 value * config.expressionScalePercent / 100 else value
@@ -644,9 +644,27 @@ class Harmonizer(
         val v = value.coerceIn(0, 127)
         if (lastCcSent[c][n] == v) return
         if (now - lastCcTime[c][n] < config.thinMs * 1_000_000L) return
-        lastCcSent[c][n] = v
-        lastCcTime[c][n] = now
-        out.cc(ch, n, v)
+        inviaCc(c, n, v, now)
+    }
+
+    private fun inviaCc(ch: Int, num: Int, value: Int, now: Long) {
+        lastCcSent[ch][num] = value
+        lastCcTime[ch][num] = now
+        out.cc(ch, num, value)
+    }
+
+    /**
+     * L'AE-20 suona una nota ricevuta via MIDI solo dopo un CC2 sul suo canale
+     * (misurato il 27/11/2026; CC11 non basta). Se il canale non ne ha ancora
+     * uno, lo si manda prima della nota: il fiato in corso, o
+     * [HarmConfig.initialExpression] se non e' arrivato. Se il canale lo ha
+     * gia' non si tocca, per non coprire la dinamica del fiato. Non passa dal
+     * diradamento, che potrebbe scartarlo proprio all'attacco.
+     */
+    private fun garantisciFiato(ch: Int, scalaPercento: Int, now: Long) {
+        if (config.initialExpression <= 0 || lastCcSent[ch][CC_FIATO] > 0) return
+        val base = if (lastBreath > 0) lastBreath else config.initialExpression
+        inviaCc(ch, CC_FIATO, (base * scalaPercento / 100).coerceIn(1, 127), now)
     }
 
     fun panic() {
@@ -658,6 +676,8 @@ class Harmonizer(
         for (ch in intArrayOf(config.leadChannel, *config.voices.map { it.channel }.toIntArray())) {
             out.cc(ch, 123, 0)
             out.cc(ch, 121, 0)
+            // il 121 azzera i controller: quello che si credeva inviato non vale piu'
+            lastCcSent[ch].fill(-1)
         }
     }
 

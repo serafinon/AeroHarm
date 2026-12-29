@@ -27,15 +27,26 @@ import harmonizer.core.*
 class Spia : MidiOut {
     val righe = ArrayList<String>()
     var noteAttive = HashMap<Int, MutableList<Int>>()
+    /**
+     * Ultimo CC2 ricevuto per canale. Riproduce la regola misurata sull'AE-20
+     * il 27/11/2026 (test 2): una nota ricevuta via MIDI suona solo se sul suo
+     * canale e' gia' arrivato un CC2 maggiore di zero.
+     */
+    val cc2 = IntArray(17)
+    val mute = ArrayList<String>()
     override fun noteOn(ch: Int, note: Int, vel: Int) {
         righe.add("on  ch$ch ${noteName(note)}($note) v$vel")
         noteAttive.getOrPut(ch) { mutableListOf() }.add(note)
+        if (cc2[ch] <= 0) mute.add("ch$ch ${noteName(note)}($note)")
     }
     override fun noteOff(ch: Int, note: Int) {
         righe.add("off ch$ch ${noteName(note)}($note)")
         noteAttive[ch]?.remove(note)
     }
-    override fun cc(ch: Int, num: Int, value: Int) {}
+    override fun cc(ch: Int, num: Int, value: Int) {
+        if (num == 2) cc2[ch] = value
+        if (num == 121) cc2[ch] = 0        // Reset All Controllers
+    }
     override fun pitchBend(ch: Int, value14: Int) {}
     override fun aftertouch(ch: Int, value: Int) {}
     fun appese(): Int = noteAttive.values.sumOf { it.size }
@@ -501,6 +512,39 @@ fun main() {
     val perNota = (System.nanoTime() - t0).toDouble() / giri / 1000.0
     println("  %.2f microsecondi per nota (budget: qualche millisecondo)".format(perNota))
     check(perNota < 500.0)
+
+    // ------------------------------------------- AE-20: senza CC2 non suona
+    // Regola misurata il 27/11/2026: l'AE-20 suona una nota ricevuta via MIDI
+    // solo dopo un CC2 sul suo canale. Vale per la melodia ri-emessa sul
+    // canale 1 come per le voci, in tutti e tre gli effetti.
+    for (fiatoPrima in listOf(true, false)) {
+        val caso = if (fiatoPrima) "il fiato (CC2) arriva prima della nota"
+                   else "nessun CC2 prima della nota: vale il valore iniziale"
+        for (fx in listOf(FxTipo.HARMONIZER, FxTipo.ARPEGGIATOR, FxTipo.VOICING)) {
+            titolo("AE-20, $fx: ogni nota ha CC2 sul suo canale — $caso")
+            spia = Spia(); h = Harmonizer(spia)
+            h.applicaFx(fx, HarmonizerCfg(3, SelectionMode.FIXED, mutableListOf(2, 4, 6, 1)),
+                ArpCfg(ArpPattern.SU, 2, 1, 70, 0, true), VoicingCfg(TipoVoicing.CLOSE, 4))
+            h.transport.bpm = 120.0
+            h.resync(NS)          // mai da zero: il diradamento guarda il tempo
+            if (fiatoPrima) h.onControlChange(2, 90, NS)
+            h.onNoteOn(72, 100, NS + 1_000_000L)
+            for (ms in 2..999) h.tick(NS + ms * 1_000_000L)
+            val suonate = spia.soloNoteOn().size
+            println("  note mandate: $suonate, mute per l'AE-20: ${spia.mute.size} ${spia.mute}")
+            check(suonate >= 2) { "attese melodia e almeno una voce, $suonate" }
+            check(spia.mute.isEmpty()) { "note che l'AE-20 non suonerebbe: ${spia.mute}" }
+            if (fiatoPrima) check(spia.cc2[1] == 90) {
+                "la melodia deve seguire il fiato: CC2 ch1 = ${spia.cc2[1]}" }
+            h.onNoteOff(72, 2 * NS)
+            // il panic azzera i controller: la nota dopo deve suonare lo stesso
+            h.panic()
+            h.onNoteOn(72, 100, 3 * NS)
+            for (ms in 1..999) h.tick(3 * NS + ms * 1_000_000L)
+            check(spia.mute.isEmpty()) { "mute dopo il panic: ${spia.mute}" }
+            h.onNoteOff(72, 4 * NS)
+        }
+    }
 
     println("\nTUTTO OK")
 }

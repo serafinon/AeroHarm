@@ -246,12 +246,27 @@ del note-on — lo fa già, ma il diradamento (`thinMs`) potrebbe sopprimerla se
 valore non è cambiato. In quel caso forzare l'invio al primo note-on di una
 voce, bypassando `sendCcThinned`.
 
-**Esito 27/11/2026: suona solo con CC2.** L'azione della tabella è
-`initialExpression = 100`, `mirrorCCs = intArrayOf(2, 11, 1)`: **non ancora
-applicata**, in attesa di decisione di Nic. Anche la procedura guidata dell'app
-manda solo CC11 prima delle note (`scanCanali` e `provaLegato` in
-`MainActivity.kt`, e anche `provaPoly` e `provaVoicing`):
-con questo strumento quelle prove non suonerebbero.
+**Esito 27/11/2026: suona solo con CC2.** `initialExpression = 100` e
+`mirrorCCs = intArrayOf(2, 11, 1)` erano gia' nel codice, ma non bastavano: il
+fiato non arrivava al canale 1 della melodia, e il valore iniziale partiva come
+CC11.
+
+**Decisione, 29/12/2026.** Nic vuole che melodia e armonie suonino come definito
+in origine e ha lasciato a Claude il modo. Corretto in `Harmonizer.kt`:
+- `forwardCc` inoltra CC2, CC11 e CC1 anche al canale della melodia, senza
+  scalarli e senza diradarli;
+- `garantisciFiato` manda un CC2 prima della nota se il canale non ne ha ancora
+  uno, per melodia, armonia, arpeggio e voicer. Non passa dal diradamento;
+- dopo `panic`, che manda CC121, l'app considera azzerati i controller.
+
+Verificato con `DemoFx`, che riproduce la regola dell'AE-20: prima della
+correzione la melodia risultava muta, dopo non c'e' nessuna nota muta. **Non
+ancora verificato con lo strumento.**
+
+La procedura guidata manda ancora solo CC11 prima delle note (`scanCanali`,
+`provaLegato`, `provaPoly` e `provaVoicing` in `MainActivity.kt`): con questo
+strumento quelle prove non suonerebbero. **Non ancora corretto**, in attesa di
+decisione di Nic.
 
 ### Test 3 — mappa canali e parti
 
