@@ -784,8 +784,9 @@ Verificato il 29/12/2026 nell'emulatore (Android 15), rotazione automatica
 bloccata: dritto, capovolto, di lato, in piano, inclinato come sul leggio; i
 tocchi rispondono, la vista aperta resta aperta, il processo e l'activity sono
 gli stessi. Con la fotocamera nello schermo, che da capovolto sta in basso, il
-contenuto si ferma sopra una fascia nera. **Non ancora provato sul telefono, né
-con l'AE-20 collegato durante il giro.**
+contenuto si ferma sopra una fascia nera. Lo stesso giorno il giro è
+riuscito sul telefono di Nic (POCO X6 Pro, Android 16), nei due versi e senza
+riavvio. **Non ancora provato con l'AE-20 collegato durante il giro.**
 
 ---
 
