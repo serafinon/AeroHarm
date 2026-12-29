@@ -12,3 +12,7 @@ harmonizer/out*/
 
 # macOS
 .DS_Store
+
+# Eseguibili degli script di prova dal Mac (swiftc -o)
+harmonizer/mac/*
+!harmonizer/mac/*.swift

@@ -263,14 +263,12 @@ Verificato con `DemoFx`, che riproduce la regola dell'AE-20: prima della
 correzione la melodia risultava muta, dopo non c'e' nessuna nota muta. **Non
 ancora verificato con lo strumento.**
 
-La procedura guidata manda ancora solo CC11 prima delle note (`scanCanali`,
-`provaLegato`, `provaPoly` e `provaVoicing` in `MainActivity.kt`): con questo
-strumento quelle prove non suonerebbero. **Non ancora corretto**, in attesa di
-decisione di Nic.
+La procedura guidata è corretta dal 29/12/2026: le prove mandano CC2 prima delle
+note (doc §11).
 
 ### Test 3 — mappa canali e parti
 
-Lo scan suona la stessa nota su ch1…ch5. Annotare quali rispondono e con quale
+Lo scan suona la stessa nota su ch1…ch4 (fino al 29/12/2026 anche ch5). Annotare quali rispondono e con quale
 timbro.
 
 Azione: aggiornare in `HarmConfig` il campo `leadChannel` e il `channel` di

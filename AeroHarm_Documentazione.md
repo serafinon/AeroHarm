@@ -695,7 +695,7 @@ sì/no e ricava da sola la configurazione. Sette passi:
 4. **Test 2b** — nota preceduta da `CC11 = 100`.
 5. **Test 2c** — nota preceduta da `CC2 = 100`.
    → stabiliscono se serve lo specchio dell'espressione e su quale CC.
-6. **Test 3** — la stessa nota su ch1…ch5 → mappa canali e parti.
+6. **Test 3** — la stessa nota su ch1…ch4 → mappa canali e parti.
 7. **Test 4** — due note sovrapposte sulla parte di armonia. Nuovo attacco?
    → decide fra legato (§5 via primaria) e pitch bend (via alternativa).
 8. **Test 5** — `CC127` e quattro note insieme su una sola parte.
@@ -703,18 +703,21 @@ sì/no e ricava da sola la configurazione. Sette passi:
 9. **Test 6** — otto note di voicing su ch2-ch4.
    → tara il massimo di voci, che nessun documento Roland dichiara.
 
-Alla fine la procedura rimette `CC126` sulle parti di armonia: il mono e' quello
-che serve agli altri due effetti.
+Alla fine la procedura rimette le parti nel Mono/Poly che serve al brano attivo.
 
 Alla fine l'app stampa nel monitor la configurazione ricavata.
 
 **Prove del 27/11/2026**, fatte dal Mac con gli stessi messaggi
 (`AeroHarm_Continuazione.md` §4.0): test 1b sì, test 2 solo con CC2, test 3
 canali 1–4 sì e canale 5 no, test 4 non deciso, test 5 sì, test 6 sei note
-sì. Due difetti della procedura guidata emersi dalle prove, **non ancora
-corretti**: le prove dei test 3, 4, 5 e 6 mandano CC11 e non CC2 prima delle
-note, quindi con questo strumento non suonano; e il test 3 prova anche il
-canale 5. Il terzo, `CC126` con valore 0 alla fine, è corretto dal 29/12/2026.
+sì.
+
+**Corretta il 29/12/2026**, perché con l'AE-20 dava risposte false. I test 1a,
+1b, 3, 4, 5 e 6 mandano CC2 prima delle note: senza, il test 1 taceva e l'app
+concludeva che il motore era spento. I test 2 partono dal fiato a zero. Il test
+1b chiede prima di uscire dal menu e riaccendere lo switch `MIDI CONTROL`
+(§10.1). Il test 3 prova i canali 1–4, quelli che l'app usa. Il test 4 mette
+prima la parte 2 in mono. Non ancora provata con lo strumento.
 
 ---
 
@@ -734,9 +737,8 @@ quattro incognite, la taratura di `maxVoices`, e la scelta fra legato e bend.
 Il 27/11/2026 le prove dal Mac hanno chiuso il test 1 (topologia valida), il
 test 2 (serve CC2) e il test 3 (canali 1–4). Restano aperti: il test 4 (legato
 o bend), la polifonia oltre sei note, la prova dell'app sul telefono con lo
-strumento, e la correzione della procedura guidata (§11). Le altre modifiche
-richieste dagli esiti sono nel codice dal 29/12/2026: fiato alla melodia, voci
-sui canali 2–4, `CC126` con valore 1.
+strumento. Le modifiche richieste dagli esiti sono nel codice dal 29/12/2026:
+fiato alla melodia, voci sui canali 2–4, `CC126` con valore 1, procedura guidata.
 
 **Non implementato per scelta**: pilotaggio SysEx dell'armonia nativa (§1),
 `minDurationGate` e `breathGate` esistono nella configurazione ma non hanno

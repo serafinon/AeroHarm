@@ -616,19 +616,22 @@ class MainActivity : Activity() {
     // -------------------------------------------------------------- wizard
 
     private val passi: List<Pair<String, () -> Unit>> = listOf(
-        "Test 1a — sullo strumento metti MIDI Ctrl Sound = ON.\nInvio una nota sul canale 1. La senti?" to { notaDiProva(1, 0, 0) },
-        "Test 1b — ora metti MIDI Ctrl Sound = OFF.\nStessa nota. La senti ANCORA?" to { notaDiProva(1, 0, 0) },
+        // i primi due vogliono CC2: senza, l'AE-20 tace comunque e la prova
+        // direbbe che il motore e' spento quando non lo e'
+        "Test 1a — sullo strumento metti MIDI Ctrl Sound = ON ed esci dal menu.\nInvio una nota sul canale 1. La senti?" to { notaDiProva(1, CC_FIATO, 100) },
+        "Test 1b — ora metti MIDI Ctrl Sound = OFF, esci dal menu, spegni e riaccendi lo switch MIDI CONTROL, poi rispondi SÌ." to { },
+        "Stessa nota di prima. La senti ANCORA?" to { notaDiProva(1, CC_FIATO, 100) },
         "Test 2 — nota senza espressione, canale 1.\nLa senti?" to { notaDiProva(1, 0, 0) },
         "Test 2b — nota preceduta da CC11 (Expression) = 100.\nLa senti?" to { notaDiProva(1, 11, 100) },
         "Test 2c — nota preceduta da CC2 (Breath) = 100.\nLa senti?" to { notaDiProva(1, 2, 100) },
-        "Test 3 — stessa nota su ch1, ch2, ch3, ch4, ch5.\nHai sentito TUTTI e cinque?" to { scanCanali() },
+        "Test 3 — stessa nota su ch1, ch2, ch3, ch4, quelli che usa l'app.\nHai sentito TUTTI e quattro?" to { scanCanali() },
         "Test 4 — due note sovrapposte sulla parte di armonia.\nHai sentito un NUOVO ATTACCO?" to { provaLegato(2) },
         "Test 5 — POLY: mando CC127 sulla parte 2, poi quattro note insieme.\nLe senti tutte e QUATTRO?" to { provaPoly(2) },
         "Test 6 — otto note di voicing, distribuite su ch2-ch4.\nLe senti tutte e OTTO?" to { provaVoicing() }
     )
 
-    private val chiavi = listOf("MIDI Ctrl Sound On", "MIDI Ctrl Sound Off", "nota nuda",
-        "CC11", "CC2", "canali 1-5", "legato riattacca", "poly su una parte", "otto voci")
+    private val chiavi = listOf("MIDI Ctrl Sound On", "preparazione", "MIDI Ctrl Sound Off", "nota nuda",
+        "CC11", "CC2", "canali 1-4", "legato riattacca", "poly su una parte", "otto voci")
 
     private fun avviaWizard() {
         wizardStep = -1; esiti.clear()
@@ -682,14 +685,16 @@ class MainActivity : Activity() {
     }
 
     private fun notaDiProva(ch: Int, ccNum: Int, ccVal: Int) {
+        // si parte dal fiato a zero: la prova prima puo' averlo lasciato alto
+        midi.cc(ch, CC_FIATO, 0)
         if (ccNum > 0) midi.cc(ch, ccNum, ccVal)
         midi.noteOn(ch, 72, 100)
         ui.postDelayed({ midi.noteOff(ch, 72) }, 1200)
     }
 
     private fun scanCanali() {
-        for (c in 1..5) ui.postDelayed({
-            logLine("canale $c"); midi.cc(c, 11, 100); midi.noteOn(c, 72, 100)
+        for (c in 1..4) ui.postDelayed({
+            logLine("canale $c"); midi.cc(c, CC_FIATO, 100); midi.noteOn(c, 72, 100)
             ui.postDelayed({ midi.noteOff(c, 72) }, 600)
         }, ((c - 1) * 800).toLong())
     }
@@ -698,7 +703,7 @@ class MainActivity : Activity() {
     private fun provaPoly(ch: Int) {
         val note = intArrayOf(60, 64, 67, 71)
         midi.cc(ch, 127, 0)
-        midi.cc(ch, 11, 100)
+        midi.cc(ch, CC_FIATO, 100)
         for (n in note) midi.noteOn(ch, n, 100)
         ui.postDelayed({ for (n in note) midi.noteOff(ch, n) }, 1500)
     }
@@ -713,7 +718,7 @@ class MainActivity : Activity() {
         for ((k, n) in note.withIndex()) {
             val ch = CANALE_VOCE_BASE + (k % PARTI_ARMONIA)
             midi.cc(ch, 127, 0)
-            midi.cc(ch, 11, 100)
+            midi.cc(ch, CC_FIATO, 100)
             midi.noteOn(ch, n, 100)
         }
         ui.postDelayed({
@@ -723,7 +728,9 @@ class MainActivity : Activity() {
     }
 
     private fun provaLegato(ch: Int) {
-        midi.cc(ch, 11, 100); midi.noteOn(ch, 72, 100)
+        // in mono: con quattro voci il brano tiene la parte 2 in poly
+        midi.cc(ch, 126, 1)
+        midi.cc(ch, CC_FIATO, 100); midi.noteOn(ch, 72, 100)
         ui.postDelayed({ midi.noteOn(ch, 74, 100) }, 900)
         ui.postDelayed({ midi.noteOff(ch, 72) }, 950)
         ui.postDelayed({ midi.noteOff(ch, 74) }, 1900)
