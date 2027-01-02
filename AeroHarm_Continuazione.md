@@ -492,8 +492,9 @@ li deve conoscere.
     tocco, e solo sui canali 2–4. `CC126` va mandato con valore 1.
 14. **Dopo il collegamento e dopo il richiamo di una scena si chiama
     `Harmonizer.riallineaStrumento`**: quello che l'app manda prima di essere
-    collegata va perso, e la scena riporta il suo Mono/Poly. Non verificato:
-    se l'AE-20 accetta i CC subito dopo il cambio di scena o serve una pausa.
+    collegata va perso, e la scena riporta il suo Mono/Poly. Dopo il
+    richiamo serve una pausa: `rimandaPolifonia` va chiamata dopo
+    `ATTESA_SCENA_MS` (§3.4).
 15. **Due voci sulla stessa parte possono tenere la stessa nota**: si accende
     una volta e si spegne quando la lascia l'ultima (`accendiVoce`,
     `spegniVoce`).
