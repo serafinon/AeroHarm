@@ -13,7 +13,7 @@ import java.io.File
  *
  * Comandi da standard input, uno per riga:
  *   voci N | fisso N | arp | voicing N | muto | batt1 | stop | panic | bpm N
- *   scena MSB LSB PC | cc CANALE NUM VAL | nota TESTO (segnalibro) | fine
+ *   magmin FONDAMENTALE | conta | scena MSB LSB PC | cc CANALE NUM VAL | fine
  */
 class UscitaMac(private val ponte: java.io.Writer) : MidiOut {
     @Synchronized private fun send(s: Int, ch: Int, a: Int, b: Int) {
@@ -90,7 +90,10 @@ fun main(args: Array<String>) {
     harm.riallineaStrumento()
 
     Thread {
+        var passo = -1
         while (true) {
+            if (harm.transport.running) harm.currentStepIndex(System.nanoTime()).let {
+                if (it != passo) { passo = it; riga("-- accordo ${it + 1}") } }
             harm.tick(System.nanoTime())
             Thread.sleep(if (harm.config.fx == FxTipo.ARPEGGIATOR) 2L else 20L)
         }
@@ -113,6 +116,11 @@ fun main(args: Array<String>) {
                 "batt1" -> harm.resync(System.nanoTime())
                 "stop" -> harm.stopAll(System.nanoTime())
                 "panic" -> harm.panic()
+                // maggiore e minore sulla stessa fondamentale (0 = Do, 3 = Mib): con la progressione
+                // predefinita, tutta in Do maggiore, il cambio non si sente
+                "magmin" -> harm.progression = Progression("maggiore / minore", listOf(
+                    ChordStep.battute(Chord(n(1), ChordQuality.MAJ), Scales.IONICA, 1),
+                    ChordStep.battute(Chord(n(1), ChordQuality.MIN), Scales.DORICA, 1)))
                 "bpm" -> harm.transport.bpm = p[1].toDouble()
                 "scena" -> { out.cc(1, 0, n(1)); out.cc(1, 32, n(2)); out.programChange(1, n(3)); harm.riallineaStrumento()
                     Thread.sleep(ATTESA_SCENA_MS); harm.rimandaPolifonia() }
