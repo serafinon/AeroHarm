@@ -15,9 +15,13 @@ controlla impostazioni: tocca solo lo switch fisico `[MIDI CONTROL]`.
   rifiuta quegli indirizzi. Non usare `sysex scrivi` in questa skill.
 - Se `scena stato` segnala un valore di sistema sbagliato, riferirlo a Nic
   dicendo cosa comporta mentre suona, e fermarsi lì: decide Nic.
-- Mai sovrascrivere una scena senza il sì di Nic su **quel** nome e **quella**
-  posizione. `--sovrascrivi` si usa solo dopo quel sì.
-- Suono, nome e posizione li decide Nic. Fare una domanda alla volta.
+- Le scene nuove vanno **sempre nel banco 3**, nella prima posizione vuota. La
+  sceglie `scena salva`.
+- **Mai sovrascrivere** una scena esistente. Il programma non ha un'opzione per
+  farlo: non aggirarlo con altri strumenti (`copia`, `sysex scrivi`).
+- **Mai cercare scene per nome**: più scene hanno lo stesso nome. Una scena si
+  indica solo con banco e posizione. Quella delle prove è banco 3, posizione 1.
+- Suono e nome li decide Nic. Fare una domanda alla volta.
 
 ## Passi
 
@@ -31,14 +35,14 @@ swiftc -O harmonizer/mac/scena.swift -o "$TMPDIR/scena"
 1. **Suono.** Chiedere a Nic di richiamare sullo strumento la scena da cui
    partire. `scena stato` mostra il nome della scena in uso e cosa va corretto:
    confermare con Nic che sia quella giusta.
-2. **Nome e posizione.** `scena elenco <banco>` mostra le posizioni libere
-   («INIT SCENE»). Chiedere a Nic il nome (al massimo 16 caratteri, senza
-   accenti) e la posizione.
+2. **Nome.** Chiedere a Nic il nome (al massimo 16 caratteri, senza accenti).
+   `scena libera` dice in quale posizione del banco 3 finirà la scena.
 3. **Simulare**, senza scrivere sullo strumento:
-   `scena --simula prepara + nome <nome> + salva <banco> <pos>`
-4. **Scrivere**: `scena prepara`, `scena nome <nome>`, `scena salva <banco> <pos>`.
+   `scena --simula prepara + nome <nome> + salva`
+4. **Scrivere**: `scena prepara`, `scena nome <nome>`, `scena salva`.
    Nic non deve cambiare scena sullo strumento durante questi tre comandi.
-5. **Far suonare.** Nic richiama la scena salvata, poi spegne e riaccende
+5. **Far suonare.** Dire a Nic la posizione stampata da `salva`. Nic richiama
+   la scena da lì, poi spegne e riaccende
    `[MIDI CONTROL]`: prima di quel passaggio `Tx Channel` non ha effetto.
 6. **Documentare** in `AeroHarm_Continuazione.md` §3.5: nome, banco, posizione,
    scena di partenza, data. Commit e push su `main`.

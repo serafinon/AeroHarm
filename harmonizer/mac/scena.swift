@@ -5,8 +5,8 @@ import Foundation
 //   scena elenco <banco>             nomi delle 50 scene del banco utente 1-12 (non scrive)
 //   scena prepara                    corregge nella scena in uso i valori che servono all'app
 //   scena nome <testo>               nome della scena in uso, al massimo 16 caratteri
-//   scena salva <banco> <pos>        salva la scena in uso nella scena utente, se e' vuota
-//   --sovrascrivi                    con salva: accetta una posizione occupata
+//   scena libera                     prima posizione vuota del banco 3 (non scrive)
+//   scena salva                      salva la scena in uso nella prima posizione vuota del banco 3
 //   --simula                         legge dallo strumento ma tiene le scritture in memoria
 //   --da <banco> <pos>               con --simula: parte da una scena utente invece che da quella in uso
 //   --preset <n>                     con --simula: parte dalla scena preset n (1-480)
@@ -23,7 +23,7 @@ func opzione(_ n: String, _ quanti: Int = 0) -> [Int]? {
     let v = arg[(i + 1)..<(i + 1 + quanti)].map { Int($0) ?? -1 }
     arg.removeSubrange(i...(i + quanti)); return v
 }
-let simula = opzione("--simula") != nil, sovrascrivi = opzione("--sovrascrivi") != nil
+let simula = opzione("--simula") != nil
 let da = opzione("--da", 2), preset = opzione("--preset", 1)
 
 // ------------------------------------------------------------------- MIDI
@@ -148,6 +148,22 @@ func avvisiSistema() {
     print(l.isEmpty ? "sistema: a posto (solo letto)" : "sistema, solo letto, NON corretto:\n  - " + l.joined(separator: "\n  - "))
 }
 
+// ------------------------------------------------------------- banco delle scene
+/// Decisione di Nic, 02/01/2027: le scene nuove vanno nel banco 3 e non
+/// sovrascrivono mai una scena esistente. Non c'e' un'opzione per forzare.
+let BANCO = 3
+let VUOTA = "INIT SCENE"
+/// Vuota = si chiama INIT SCENE **e** ha il contenuto di fabbrica, cioe' quello
+/// di almeno un'altra INIT SCENE del banco: il nome da solo non basta.
+func primaLibera() -> Int {
+    for p in 1...50 where nomeDi(posizione(BANCO, p)) == VUOTA {
+        let s = scenaIntera(posizione(BANCO, p))
+        for q in 1...50 where q != p && nomeDi(posizione(BANCO, q)) == VUOTA {
+            if scenaIntera(posizione(BANCO, q)) == s { return p }
+        }
+    }
+    esci("nessuna posizione sicuramente vuota nel banco \(BANCO)")
+}
 // ---------------------------------------------------------------- comandi
 if da != nil || preset != nil {
     guard simula else { esci("--da e --preset valgono solo con --simula") }
@@ -191,18 +207,27 @@ func esegui(_ c: [String]) {
             print("nome: «\(t)»")
         }
     case "salva":
-        guard c.count == 3, let b = Int(c[1]), let p = Int(c[2]) else { esci("salva <banco> <posizione>") }
-        let d = posizione(b, p), c0 = nomeDi(d)
-        guard c0 == "INIT SCENE" || sovrascrivi else { esci("banco \(b) pos. \(p) contiene «\(c0)»: non sovrascritto") }
+        guard c.count == 1 else { esci("salva non vuole posizioni: sceglie la prima vuota del banco \(BANCO)") }
+        let nome = nomeDi(IN_USO)
+        guard nome != VUOTA else { esci("dare prima un nome alla scena") }
         let m = mancanti(); guard m.isEmpty else { esci("scena non pronta, prima: prepara") }
+        let p = primaLibera(), d = posizione(BANCO, p)
         conSistemaFermo {
             let s = scenaIntera(IN_USO)
+            guard nomeDi(d) == VUOTA else { esci("la posizione \(p) non e' piu' vuota") }
             for (k, x) in s.enumerated() { scrivi(d + blocchi[k].0, x) }
             let r = scenaIntera(d)
             let diversi = zip(s, r).filter { $0 != $1 }.count
             guard diversi == 0 else { esci("rilettura: \(diversi) blocchi diversi") }
-            print("salvata in banco \(b) pos. \(p): «\(nomeDi(d))», riletta identica (\(s.joined().count) byte)")
+            print("salvata in banco \(BANCO) pos. \(p): «\(nomeDi(d))», riletta identica (\(s.joined().count) byte)")
         }
+    case "libera": print("banco \(BANCO): prima posizione vuota \(primaLibera())")
+    case "prova-vuota":     // una INIT SCENE modificata non va considerata vuota
+        guard simula else { esci("solo con --simula") }
+        let p = primaLibera(), d = posizione(BANCO, p) + (0x30 << 7 | 0x05)
+        scrivi(d, [leggi(d, 1)[0] ^ 1]); let q = primaLibera()
+        guard q != p else { esci("una scena modificata risulta vuota") }
+        print("posizione \(p) modificata: saltata, si passa alla \(q)")
     case "prova-blocco":    // le scritture al sistema devono essere rifiutate
         for a in [0, 0x05, 0x14 << 7, IN_USO - 1, IN_USO + (1 << 14), UTENTE - 1, UTENTE + (600 << 14), PRESET] { guard !scrivibile(a, 1) else { esci("blocco assente") } }
         guard scrivibile(IN_USO, 1), scrivibile(UTENTE, 1), scrivibile(UTENTE + (600 << 14) - 1, 1) else { esci("blocco troppo stretto") }

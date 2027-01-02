@@ -197,11 +197,16 @@ interfaccia, rotazione e latenza.
 per tutte le scene che verranno create; le crea una skill, che **non tocca le
 impostazioni di sistema** dell'AE-20.
 
+**Decisioni di Nic, 02/01/2027:** le scene nuove vanno nel **banco 3**, senza
+mai sovrascrivere scene esistenti. Nessuna ricerca per nome: più scene hanno lo
+stesso nome, quindi una scena si indica con banco e posizione.
+
 La skill è `.claude/skills/nuova-scena/SKILL.md` e usa `harmonizer/mac/scena.swift`
-(`stato`, `elenco`, `prepara`, `nome`, `salva`, con `--simula` per provare senza
+(`stato`, `elenco`, `libera`, `prepara`, `nome`, `salva`, con `--simula` per provare senza
 scrivere). Il programma rifiuta ogni scrittura fuori dalla scena in uso e dalle
-scene utente, non sovrascrive una posizione occupata senza `--sovrascrivi` e
-confronta 1404 byte di sistema prima e dopo ogni scrittura.
+scene utente. `salva` usa la prima posizione vuota del banco 3, cioè una che si chiama
+«INIT SCENE» e ha lo stesso contenuto di un'altra «INIT SCENE» del banco. Il
+programma confronta 1404 byte di sistema prima e dopo ogni scrittura.
 
 Provato il 02/01/2027 in simulazione, leggendo dall'AE-20 la scena preset 200
 «Pipa Tremolo»: 16 valori corretti su 26, salvataggio simulato e riletto
