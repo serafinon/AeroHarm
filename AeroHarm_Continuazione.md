@@ -156,8 +156,12 @@ queste modifiche, scritte via SysEx:
 Il timbro delle parti 2–5 non è stato scelto: è quello che la scena aveva.
 `Legato Retrigger Interval` dei timbri non è stato letto né impostato. La
 rilettura della scena utente 101 dà 0 differenze rispetto alla scena scritta,
-e Nic l'ha richiamata dallo strumento. **Non verificato**: che la scena resti
-salvata dopo lo spegnimento dell'AE-20.
+e Nic l'ha richiamata dallo strumento. **Verificato il 02/01/2027**: la
+scena resta salvata dopo lo spegnimento, **ma solo se la si scrive intera**. Due
+blocchi scritti da soli nella scena utente (S1 e S2) si rileggevano giusti, e
+dopo lo spegnimento erano tornati ai valori di prima; riscritta la scena intera
+con `copia`, dopo un altro spegnimento c'erano ancora (0 differenze). Quindi una
+scena utente si cambia così: si corregge la scena in uso, poi la si copia tutta.
 
 ### 3.3 Nic tocca solo lo switch `[MIDI CONTROL]` (decisione del 02/01/2027)
 
@@ -182,7 +186,7 @@ una richiesta di Nic. Letti dall'AE-20 il 02/01/2027:
 **Decisione di Nic, 02/01/2027:** S1 e S2 si impostano nelle scene create dalla
 skill, non nel sistema. Per questo `Asgn Src S1/S2` (sistema, `00 00 00 7A`) è
 stato portato da System a **Scene**, con il sì di Nic: confrontando 764 byte di
-sistema prima e dopo, è cambiato solo quello. S1 e S2, uscita MIDI di sistema,
+sistema prima e dopo, è cambiato solo quello, e resta anche dopo lo spegnimento. S1 e S2, uscita MIDI di sistema,
 restano Off. Effetto sulle altre scene: anche lì S1 e S2 seguono la scena.
 
 `Asgn Src Breath` e `Bite` restano su System, dove i valori sono già giusti.

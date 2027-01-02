@@ -75,4 +75,6 @@ L'elenco vero è `richiesti` in `harmonizer/mac/scena.swift`.
   suonare diversa da quella di partenza: le parti prima spente ora sono accese.
 - `Legato Retrigger Interval` sta nel timbro, non nella scena: non viene letto
   né impostato.
+- Una scena utente resta dopo lo spegnimento solo se scritta **intera**, come fa
+  `salva`. Scrivere singoli valori in una scena utente non basta: si perdono.
 - I timbri e i volumi delle parti restano quelli della scena di partenza.
