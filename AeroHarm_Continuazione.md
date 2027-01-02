@@ -236,10 +236,10 @@ girando il telefono a testa in giù. Difetti trovati e corretti:
 Anche il richiamo di scena dalla scaletta funziona: toccando un brano con la
 scena `U03-01` il timbro passa a «Taking Lead».
 
-**Aperto, decide Nic — trasposizione.** L'AE-20 di Nic ha `System Transpose` +3
-(`00 00 00 77` = `43`): quando Nic diteggia un Do, l'AE-20 manda un Mi bemolle.
-L'app non lo sa: gli accordi della progressione valgono in note reali, quindi un
-accordo scritto «Do» è il La di Nic.
+**Trasposizione.** Gli accordi dell'app valgono in note reali. Durante le prove
+l'AE-20 aveva `System Transpose` +3 (`00 00 00 77` = `43`) e il Do di Nic usciva
+Mi bemolle. Il 02/01/2027 Nic dice di aver cambiato l'accordatura e che il suo Do
+non suona più Mi bemolle: l'app non va adattata. Valore nuovo non riletto.
 
 ### 3.5 Nuove scene: la skill `nuova-scena`
 
