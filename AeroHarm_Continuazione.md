@@ -233,6 +233,14 @@ girando il telefono a testa in giù. Difetti trovati e corretti:
 - **S2 dallo strumento**: sullo schermo non si vedeva niente. Ora BATT. 1 si
   accende finché S2 è premuto. Nic ha visto reagire tutti e due i pulsanti.
 
+Anche il richiamo di scena dalla scaletta funziona: toccando un brano con la
+scena `U03-01` il timbro passa a «Taking Lead».
+
+**Aperto, decide Nic — trasposizione.** L'AE-20 di Nic ha `System Transpose` +3
+(`00 00 00 77` = `43`): quando Nic diteggia un Do, l'AE-20 manda un Mi bemolle.
+L'app non lo sa: gli accordi della progressione valgono in note reali, quindi un
+accordo scritto «Do» è il La di Nic.
+
 ### 3.5 Nuove scene: la skill `nuova-scena`
 
 **Decisione di Nic, 02/01/2027:** le impostazioni che servono all'app valgono
