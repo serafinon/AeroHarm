@@ -44,8 +44,15 @@ class MidiEngine(
     /** Chiamata quando la porta verso lo strumento e' aperta davvero. */
     var onCollegato: () -> Unit = {}
 
-    var connectedName: String? = null
+    /** Chiamata quando lo strumento sparisce: cavo staccato o AE-20 spento. */
+    var onScollegato: () -> Unit = {}
+
+    @Volatile var connectedName: String? = null
         private set
+
+    /** Nome dello strumento perso a collegamento aperto: se torna, si riapre. */
+    private var daRiprendere: String? = null
+    private var inApertura = false
 
     // ------------------------------------------------------------- apertura
 
@@ -56,12 +63,42 @@ class MidiEngine(
         thread = HandlerThread("midi-io", Process.THREAD_PRIORITY_URGENT_AUDIO)
         thread.start()
         handler = Handler(thread.looper)
+        manager?.registerDeviceCallback(presenza, handler)
+    }
+
+    /**
+     * Android non chiude le porte quando il cavo si stacca: senza questo l'app
+     * restava «collegata» a uno strumento che non c'era piu', muta e senza il
+     * pulsante per ricollegarsi (visto il 02/01/2027, girando il telefono).
+     */
+    private val presenza = object : MidiManager.DeviceCallback() {
+        override fun onDeviceRemoved(info: MidiDeviceInfo) {
+            if (device?.info?.id != info.id) return
+            daRiprendere = connectedName
+            chiudi()
+            onLog("Scollegato: $daRiprendere")
+            onScollegato()
+        }
+
+        override fun onDeviceAdded(info: MidiDeviceInfo) {
+            if (connectedName == null && daRiprendere != null && nome(info) == daRiprendere) open(info)
+        }
+    }
+
+    private fun nome(info: MidiDeviceInfo): String =
+        info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "MIDI"
+
+    private fun chiudi() {
+        try { toDevice?.close() } catch (_: Exception) {}
+        try { fromDevice?.close() } catch (_: Exception) {}
+        try { device?.close() } catch (_: Exception) {}
+        toDevice = null; fromDevice = null; device = null
+        connectedName = null
     }
 
     fun stop() {
-        try { toDevice?.close(); fromDevice?.close(); device?.close() } catch (_: Exception) {}
-        toDevice = null; fromDevice = null; device = null
-        connectedName = null
+        manager?.unregisterDeviceCallback(presenza)
+        chiudi()
         if (::thread.isInitialized) thread.quitSafely()
     }
 
@@ -77,8 +114,11 @@ class MidiEngine(
 
     fun open(info: MidiDeviceInfo) {
         val mm = manager ?: return
-        val name = info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "MIDI"
+        if (inApertura || connectedName != null) return
+        inApertura = true
+        val name = nome(info)
         mm.openDevice(info, { dev ->
+            inApertura = false
             if (dev == null) { onLog("Apertura fallita: $name"); return@openDevice }
             device = dev
             connectedName = name

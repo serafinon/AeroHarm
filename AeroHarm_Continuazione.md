@@ -218,6 +218,19 @@ Esiti del 02/01/2027, scena banco 3 posizione 1, `MIDI Ctrl Sound` Off:
 | S2 | la progressione parte dalla battuta 1 e l'armonia di una nota tenuta cambia con l'accordo (maggiore / minore). Con la progressione predefinita, tutta in Do maggiore, il cambio non si sente |
 | parte spenta | `CC127` a una parte spenta non ha effetto: le scene per l'app devono avere le parti accese |
 
+**App sul telefono collegata all'AE-20, 02/01/2027** (POCO X6 Pro). L'adattatore
+USB va **dal lato del telefono**: dall'altro lato il telefono non vede l'AE-20.
+Nic sente melodia e armonia, nessun ritardo fastidioso, e il suono continua
+girando il telefono a testa in giù. Difetti trovati e corretti:
+
+- **Cavo staccato**: l'app restava «collegata», muta e senza il pulsante
+  «collega». Ora `MidiEngine` ascolta `DeviceCallback`, spegne le note e si
+  ricollega da sola quando torna lo stesso strumento. Provato da Nic.
+- **Copie dell'app**: ogni attacco del cavo apriva un'altra `MainActivity` (ne
+  erano vive tre). Ora `launchMode="singleTask"`; dopo la correzione una sola.
+- **S1 dallo strumento**: l'armonia si spegneva ma il pulsante FX restava
+  acceso. Ora il pulsante segue lo stato del motore.
+
 ### 3.5 Nuove scene: la skill `nuova-scena`
 
 **Decisione di Nic, 02/01/2027:** le impostazioni che servono all'app valgono

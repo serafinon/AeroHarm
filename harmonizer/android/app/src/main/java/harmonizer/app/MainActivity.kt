@@ -61,6 +61,8 @@ class MainActivity : Activity() {
         midi.onCollegato = { ui.post {
             midi.resetChannels(intArrayOf(1, 2, 3, 4, 5)); harm.riallineaStrumento()
         } }
+        // le note tenute mentre il cavo si stacca non avranno mai il note-off
+        midi.onScollegato = { ui.post { harm.panic() } }
         setlist = Setlist.carica(this)
         caricaBrano(0, richiamaScena = false)
         midi.start()
@@ -651,6 +653,8 @@ class MainActivity : Activity() {
                     harm.activeVoices(),
                     harm.lastProcessNanos / 1000.0)
                 aggiornaCollegamento()
+                // S1 e S2 dello strumento cambiano lo stato senza passare dallo schermo
+                if (btnArmonia.attivo == harm.muted) aggiornaArmonia()
             }
             tickLoop()
         }, 40)
