@@ -187,7 +187,8 @@ restano Off. Effetto sulle altre scene: anche lì S1 e S2 seguono la scena.
 
 `Asgn Src Breath` e `Bite` restano su System, dove i valori sono già giusti.
 
-**Non verificato**: che premendo S1 e S2 l'AE-20 trasmetta CC86 e CC87.
+Verificato il 02/01/2027: premendo S1 l'AE-20 trasmette CC86 (127, poi 0) e
+premendo S2 CC87, sul canale 16.
 
 ### 3.4 Il motore dell'app sul Mac, senza telefono
 
@@ -195,6 +196,20 @@ Telefono e Mac non possono stare collegati insieme all'AE-20.
 `harmonizer/mac/DalVivo.kt` fa girare sul Mac il motore vero dell'app collegato
 allo strumento e registra tutti i messaggi. Non prova USB di Android,
 interfaccia, rotazione e latenza.
+
+`DalVivo.kt` passa dal programma `ponte.swift`: con il MIDI di Java il Mac a un
+certo punto non riceveva più nulla dall'AE-20, causa non trovata.
+
+Esiti del 02/01/2027, scena banco 3 posizione 1, `MIDI Ctrl Sound` Off:
+
+| Prova | Esito |
+|---|---|
+| melodia più una voce | Nic le sente entrambe, e il volume segue il fiato; 49 note accese e 49 spente, nessuna appesa |
+| quattro voci | Nic sente l'accordo pieno; nessuna nota appesa |
+| voicer a otto voci | Nic sente restare tutte le voci; otto voci più la melodia, sulle parti 1–4 |
+| richiamo di scena | Bank Select e Program Change funzionano sul canale 1. Richiamare la scena già in uso non la ricarica |
+| Mono/Poly dopo il richiamo | **difetto trovato e corretto**: l'AE-20 ignora un `CC127` attaccato al Program Change, quindi la quarta voce si perdeva. Con 20 ms di attesa lo prende, rientrando da cinque scene diverse. L'app ora aspetta 150 ms (`ATTESA_SCENA_MS`) |
+| parte spenta | `CC127` a una parte spenta non ha effetto: le scene per l'app devono avere le parti accese |
 
 ### 3.5 Nuove scene: la skill `nuova-scena`
 
@@ -238,9 +253,9 @@ contro-prova dove indicato.
 | 3 — canali e parti | I canali **1, 2, 3, 4** suonano, il **canale 5 no**. Il canale 3 suona la parte 3. | Parte 3 spenta via SysEx: il canale 3 tace; riaccesa: suona. Le parti 2 e 5 hanno gli stessi parametri (99 byte letti via SysEx): il silenzio del canale 5 non dipende dalla parte 5. La corrispondenza canale *n* → parte *n* è verificata solo per la parte 3. |
 | 4 — legato | **Non deciso.** Con il timbro della parte 2 Nic non sente differenze fra `Legato Switch` On e Off. | Va rifatto con un timbro con attacco riconoscibile sulla parte 2. |
 | 5 — polifonia su una parte | `CC127` mette la parte in poly: quattro note insieme sulla parte 2 si sentono. **`CC126` rimette la parte in mono solo con valore 1; con valore 0 l'AE-20 lo ignora.** | Il parametro `Mono/Poly` della parte 2 (`01 00 31 24`) letto via SysEx dopo ogni messaggio, due volte: CC126=0 → resta `01` (Poly); CC126=1 → `00` (Mono); CC127 → `01`. A orecchio: con CC127 accordo, con CC126=1 una nota sola. |
-| 6 — voci del voicer | **Sei** note sulle parti 2–4, due per parte, suonano insieme. Più di sei non è stato provato. | Otto note insieme non si contano a orecchio: le note sono entrate una al secondo e nessuna è sparita. |
+| 6 — voci del voicer | **Sei** note sulle parti 2–4, due per parte, suonano insieme. otto voci più la melodia provate il 02/01/2027. | Otto note insieme non si contano a orecchio: le note sono entrate una al secondo e nessuna è sparita. |
 
-Il canale 5 e più di sei note insieme non sono stati provati oltre quanto
+Il canale 5 non è stato provato oltre quanto
 scritto sopra. Un indizio, **non verificato**: la Parameter Address Map ha
 cinque «Scene Tone» per scena ma quattro «Temporary Tone PCM»
 (`02 00 00 00` … `02 03 00 00`).
@@ -407,8 +422,7 @@ Alla fine il wizard rimette le parti nel Mono/Poly che serve al brano attivo.
 - `CC126` rimette la parte in mono **solo con valore 1**: con valore 0 l'AE-20
   non cambia niente. Dal 29/12/2026 l'app manda il valore 1.
 - Test 6: otto note insieme non si contano a orecchio. Sei note sulle parti
-  2–4, due per parte, entrate una al secondo, suonano tutte insieme. Più di sei
-  non è stato provato. Dal 29/12/2026 la prova distribuisce le otto note sui
+  2–4, due per parte, entrate una al secondo, suonano tutte insieme. otto voci più la melodia provate il 02/01/2027. Dal 29/12/2026 la prova distribuisce le otto note sui
   canali 2–4 (tre, tre e due).
 
 ### Test 7 — polifonia dell'armonizzatore (non nel wizard, da fare a mano)

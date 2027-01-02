@@ -173,8 +173,10 @@ class MainActivity : Activity() {
         if (richiamaScena) b.scena?.let {
             midi.selezionaScena(harm.config.leadChannel, ScenaAE20.MSB, it.lsb(), it.numero)
             logLine("Scena AE-20: ${it.etichetta()}")
-            // la scena riporta il suo Mono/Poly: si rimanda quello del brano
+            // la scena riporta il suo Mono/Poly: si rimanda quello del brano,
+            // ma solo quando l'AE-20 l'ha caricata, altrimenti lo ignora
             harm.riallineaStrumento()
+            ui.postDelayed({ harm.rimandaPolifonia() }, ATTESA_SCENA_MS)
         }
     }
 

@@ -619,6 +619,14 @@ fun main() {
     spia.poly.fill(false)                       // la scena riporta il suo Mono
     h.riallineaStrumento()
     check(spia.poly[2] && !spia.poly[3] && !spia.poly[4])
+    // l'AE-20 ignora quello che arriva attaccato al richiamo: il rinvio dopo
+    // l'attesa deve bastare da solo, e non toccare le note in suono
+    h.onNoteOn(60, 100, NS); val inSuono = spia.appese()
+    spia.poly.fill(false); spia.pulisci()
+    h.rimandaPolifonia()
+    check(spia.poly[2] && !spia.poly[3] && !spia.poly[4])
+    check(spia.righe.isEmpty() && spia.appese() == inSuono) { "note toccate: ${spia.righe}" }
+    h.onNoteOff(60, NS); check(spia.appese() == 0)
 
     println("\nTUTTO OK")
 }

@@ -113,8 +113,9 @@ Bank Select MSB 085 + LSB 000-011 + PC 001-050  ->  banchi utente U01-U12
 Bank Select MSB 085 + LSB 064-075 + PC 001-...  ->  categorie preset P01-P12
 ```
 
-Usato dalla scaletta (§9). **[DA VERIFICARE]** su quale canale vada inviato;
-l'app usa il canale della melodia.
+Usato dalla scaletta (§9). Verificato il 02/01/2027: funziona sul canale 1,
+quello della melodia, che l'app usa. Dopo il richiamo l'AE-20 ignora per qualche
+millisecondo `CC126`/`CC127`: l'app li rimanda dopo 150 ms.
 
 ### 2.4 L'indizio sull'espressione
 
@@ -157,8 +158,7 @@ stessa porta: per una serata lunga serve un hub USB-C alimentato.
 
 **Polifonia massima: non documentata.** Nessun documento dichiara il numero di
 voci: `maxVoices` è configurabile e va tarato provando. Il 27/11/2026 sei note
-sulle parti 2–4, due per parte in poly, hanno suonato insieme; più di sei non
-è stato provato.
+sulle parti 2–4, due per parte in poly, hanno suonato insieme; otto voci più la melodia provate il 02/01/2027.
 
 **Editing delle scene**: con **Aerophone Pro Editor** (iOS/Android, via
 Bluetooth). Il menu sullo strumento arriva a sistema, assign, MIDI e profondità
@@ -1249,8 +1249,7 @@ dichiara: la tarano i test 5 e 6 della procedura guidata.
 - `CC127` mette davvero una parte in poly: quattro note insieme sulla parte 2
   suonano;
 - `CC126` rimette il mono **solo con valore 1** (§2.2);
-- sei note sulle parti 2–4, due per parte, suonano insieme; più di sei non è
-  stato provato.
+- sei note sulle parti 2–4, due per parte, suonano insieme; otto voci più la melodia provate il 02/01/2027.
 
 **Decisione di Nic, 29/12/2026:** l'armonizzatore resta a quattro voci su tre
 parti. La quarta divide il canale 2 con la prima, e solo quella parte va in

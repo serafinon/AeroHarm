@@ -19,6 +19,13 @@ interface MidiOut {
     fun programChange(ch: Int, pc: Int) {}
 }
 
+/**
+ * Attesa fra il richiamo di una scena e il rinvio di Mono/Poly. L'AE-20 ignora
+ * un CC127 attaccato al Program Change e lo prende gia' dopo 20 ms (misurato il
+ * 02/01/2027); il resto e' margine.
+ */
+const val ATTESA_SCENA_MS = 150L
+
 /** Breath: il controller senza il quale l'AE-20 non suona. */
 const val CC_FIATO = 2
 
@@ -352,6 +359,15 @@ class Harmonizer(
         spegniArp()
         spegniVoicing()
         for (c in lastCcSent) c.fill(-1)
+        statoPoly.fill(-1)
+        impostaPolifonia(config.fx, config.voicing)
+    }
+
+    /**
+     * Rimanda solo Mono/Poly, senza toccare le note in suono: da chiamare
+     * [ATTESA_SCENA_MS] dopo il richiamo di una scena.
+     */
+    fun rimandaPolifonia() {
         statoPoly.fill(-1)
         impostaPolifonia(config.fx, config.voicing)
     }

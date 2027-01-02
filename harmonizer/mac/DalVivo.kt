@@ -1,7 +1,7 @@
 package harmonizer.app
 
 import harmonizer.core.*
-import javax.sound.midi.*
+import java.io.File
 
 /**
  * L'app senza il telefono: il motore vero ([Harmonizer]) gira sul Mac, collegato
@@ -9,13 +9,16 @@ import javax.sound.midi.*
  * degli eventi, sequenza di collegamento, richiamo di scena e orologio sono
  * ricopiati da li'. NON prova: USB di Android, interfaccia, rotazione, latenza.
  *
+ * Il MIDI passa da ponte.swift compilato, il cui percorso e' il primo argomento.
+ *
  * Comandi da standard input, uno per riga:
  *   voci N | fisso N | arp | voicing N | muto | batt1 | stop | panic | bpm N
  *   scena MSB LSB PC | cc CANALE NUM VAL | nota TESTO (segnalibro) | fine
  */
-class UscitaMac(private val rx: Receiver) : MidiOut {
+class UscitaMac(private val ponte: java.io.Writer) : MidiOut {
     @Synchronized private fun send(s: Int, ch: Int, a: Int, b: Int) {
-        rx.send(ShortMessage(s, ch - 1, a, b), -1)
+        ponte.write(if (s == 0xC0 || s == 0xD0) "%02X %02X\n".format(s or (ch - 1), a)
+                    else "%02X %02X %02X\n".format(s or (ch - 1), a, b)); ponte.flush()
         // i CC continui sono troppi per il registro: si contano soltanto
         if (s == 0xB0 && a in intArrayOf(1, 2, 11)) { conta[ch][a]++; ultimo[ch][a] = b }
         else if (s != 0xE0 && s != 0xD0) riga("  ->  ch$ch ${nome(s, a)} ${if (s == 0xC0) "" else b}" +
@@ -41,37 +44,46 @@ fun nome(s: Int, a: Int) = when (s) {
     0xB0 -> "CC$a"; 0xC0 -> "PC ${a + 1}"; else -> "%02X %d".format(s, a)
 }
 
-fun main() {
-    val tutti = MidiSystem.getMidiDeviceInfo().filter { "AE-20" in (it.name + it.description) }
-        .map { MidiSystem.getMidiDevice(it) }
-    val verso = tutti.first { it.maxReceivers != 0 }.apply { open() }
-    val da = tutti.first { it.maxTransmitters != 0 }.apply { open() }
-    riga("porte: scrivo su '${verso.deviceInfo.name}', leggo da '${da.deviceInfo.name}'")
-    val out = UscitaMac(verso.receiver)
+fun main(args: Array<String>) {
+    val proc = ProcessBuilder(File(args[0]).absolutePath).redirectErrorStream(true).start()
+    val righe = proc.inputStream.bufferedReader()
+    check(righe.readLine() == "PRONTO") { "AE-20 non collegato" }
+    val out = UscitaMac(proc.outputStream.bufferedWriter())
     val harm = Harmonizer(out)
     val visti = HashMap<String, Int>()
 
-    da.transmitter.receiver = object : Receiver {
-        override fun close() {}
-        override fun send(m: MidiMessage, ts: Long) {
-            val e = m as? ShortMessage ?: return
-            val now = System.nanoTime()
-            if (e.status >= 0xF0) return
-            val k = e.command
-            val continuo = k == 0xE0 || k == 0xD0 || (k == 0xB0 && e.data1 in intArrayOf(1, 2, 11))
-            synchronized(visti) { visti.merge("ch${e.channel + 1} " + if (k == 0xB0) "CC${e.data1}" else "%02X".format(k), 1, Int::plus) }
-            if (!continuo) riga("AE-20 ch${e.channel + 1} ${nome(k, e.data1)} ${e.data2}")
-            when (k) {
-                0x90 -> if (e.data2 > 0) harm.onNoteOn(e.data1, e.data2, now) else harm.onNoteOff(e.data1, now)
-                0x80 -> harm.onNoteOff(e.data1, now)
-                0xB0 -> { val prima = harm.muted
-                    harm.onControlChange(e.data1, e.data2, now)
-                    if (prima != harm.muted) riga("** FX ${if (harm.muted) "MUTO" else "ACCESO"}") }
-                0xE0 -> harm.onPitchBend(e.data1 or (e.data2 shl 7))
-                0xD0 -> harm.onAftertouch(e.data1)
-            }
+    fun evento(k: Int, ch: Int, d1: Int, d2: Int) {
+        val now = System.nanoTime()
+        val continuo = k == 0xE0 || k == 0xD0 || (k == 0xB0 && d1 in intArrayOf(1, 2, 11))
+        synchronized(visti) { visti.merge("ch$ch " + if (k == 0xB0) "CC$d1" else "%02X".format(k), 1, Int::plus) }
+        if (!continuo) riga("AE-20 ch$ch ${nome(k, d1)} $d2")
+        when (k) {
+            0x90 -> if (d2 > 0) harm.onNoteOn(d1, d2, now) else harm.onNoteOff(d1, now)
+            0x80 -> harm.onNoteOff(d1, now)
+            0xB0 -> { val prima = harm.muted
+                harm.onControlChange(d1, d2, now)
+                if (prima != harm.muted) riga("** FX ${if (harm.muted) "MUTO" else "ACCESO"}") }
+            0xE0 -> harm.onPitchBend(d1 or (d2 shl 7))
+            0xD0 -> harm.onAftertouch(d1)
         }
     }
+    // stessa lettura byte per byte di MidiEngine.Receiver
+    Thread {
+        var status = 0; var d1 = -1
+        for (l in righe.lineSequence()) for (x in l.split(" ")) {
+            val b = x.toIntOrNull(16) ?: continue
+            if (b >= 0xF8) continue
+            if (b >= 0x80) {
+                if (b == 0xF0) synchronized(visti) { visti.merge("SysEx", 1, Int::plus) }
+                status = if (b >= 0xF0) 0 else b; d1 = -1; continue
+            }
+            if (status == 0) continue
+            val k = status and 0xF0; val ch = (status and 0x0F) + 1
+            if (k == 0xC0 || k == 0xD0) evento(k, ch, b, 0)
+            else if (d1 < 0) d1 = b else { evento(k, ch, d1, b); d1 = -1 }
+        }
+        riga("!! ponte chiuso")
+    }.apply { isDaemon = true; start() }
 
     // come MainActivity.onCollegato
     for (c in 1..5) { out.cc(c, 123, 0); out.cc(c, 121, 0) }
@@ -102,7 +114,8 @@ fun main() {
                 "stop" -> harm.stopAll(System.nanoTime())
                 "panic" -> harm.panic()
                 "bpm" -> harm.transport.bpm = p[1].toDouble()
-                "scena" -> { out.cc(1, 0, n(1)); out.cc(1, 32, n(2)); out.programChange(1, n(3)); harm.riallineaStrumento() }
+                "scena" -> { out.cc(1, 0, n(1)); out.cc(1, 32, n(2)); out.programChange(1, n(3)); harm.riallineaStrumento()
+                    Thread.sleep(ATTESA_SCENA_MS); harm.rimandaPolifonia() }
                 "cc" -> out.cc(n(1), n(2), n(3))
                 "conta" -> synchronized(visti) {
                     riga("ricevuti: " + visti.toSortedMap()); visti.clear()
@@ -113,5 +126,5 @@ fun main() {
         } catch (e: Exception) { riga("errore: $e") }
     }
     harm.panic(); Thread.sleep(200)
-    verso.close(); da.close(); System.exit(0)
+    proc.destroy(); System.exit(0)
 }
