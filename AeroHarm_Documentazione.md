@@ -641,14 +641,12 @@ In `MENU ▸ MIDI`, strato MIDI degli Assign:
 - `Breath_1` → **CC11 (Expression)**
 - `Breath_2` → **CC2 (Breath)** — entrambi, così l'app sceglie quello che funziona
 - `BiteDn_1` → **Bend Down** · `BiteUp_1` → **Bend Up**
-- `S1_1` → **CC 86**, Momentary, Release 0 / Press 127 → mute
-- `S2_1` → **CC 87**, Momentary, Release 0 / Press 127 → riallineamento e stop
+- `S1_1` → **CC 86**, Momentary, Release 0 / Press 127 → mute (nella scena)
+- `S2_1` → **CC 87**, Momentary, Release 0 / Press 127 → riallineamento e stop (nella scena)
 
-In `MENU ▸ System`: `Asgn Src Breath`, `Bite`, `Lever`, `S1/S2` su **System**.
-
-⚠️ Sull'AE-20 di Nic S1 e S2 restano **Off** nell'uscita MIDI (decisione di Nic,
-02/01/2027): non comandano l'app, che si comanda dallo schermo. Dettagli in
-`AeroHarm_Continuazione.md` §3.3.
+In `MENU ▸ System`: `Asgn Src Breath`, `Bite`, `Lever` su **System**;
+`Asgn Src S1/S2` su **Scene** (decisione di Nic, 02/01/2027): CC86 e CC87 stanno
+nella scena. Dettagli in `AeroHarm_Continuazione.md` §3.3.
 
 ⚠️ **Quando le impostazioni diventano effettive** (verificato il 27/11/2026):
 un valore cambiato nel menu vale solo **dopo l'uscita dal menu**; `Tx Channel`

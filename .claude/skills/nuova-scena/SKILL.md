@@ -15,8 +15,6 @@ controlla impostazioni: tocca solo lo switch fisico `[MIDI CONTROL]`.
   rifiuta quegli indirizzi. Non usare `sysex scrivi` in questa skill.
 - Se `scena stato` segnala un valore di sistema sbagliato, riferirlo a Nic
   dicendo cosa comporta mentre suona, e fermarsi lì: decide Nic.
-- L'avviso di `scena stato` su S1/S2 è atteso: Nic ha deciso il 02/01/2027 di
-  lasciarli Off nel sistema. Non riproporlo.
 - Le scene nuove vanno **sempre nel banco 3**, nella prima posizione vuota. La
   sceglie `scena salva`.
 - **Mai sovrascrivere** una scena esistente. Il programma non ha un'opzione per
@@ -68,9 +66,9 @@ L'elenco vero è `richiesti` in `harmonizer/mac/scena.swift`.
 
 ## Limiti da dire a Nic quando contano
 
-- `Asgn Src` è un'impostazione di sistema. Finché è su System, S1/S2, fiato e
-  morso seguono il sistema e non la scena: `scena stato` controlla il valore
-  che vale davvero.
+- `Asgn Src` è un'impostazione di sistema. Dal 02/01/2027 `Asgn Src S1/S2` è su
+  Scene: S1 e S2 valgono come scritti nella scena. Fiato e morso sono su System.
+  `scena stato` controlla il valore che vale davvero.
 - `MIDI Ctrl Sound`, `MIDI Ctrl PC/BS`, `MIDI Speed` e `Hold Mode` sono di
   sistema: non si possono salvare in una scena.
 - Con le parti 2–5 accese, la scena suonata **senza** `[MIDI CONTROL]` può

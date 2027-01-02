@@ -179,16 +179,15 @@ una richiesta di Nic. Letti dall'AE-20 il 02/01/2027:
 | S1, S2, uscita MIDI | `00 00 14 00` / `15 00` | sistema | Off (decisione sotto) |
 | S1, S2, uscita MIDI | `13 00` / `14 00` della scena | scena 101 | erano CC80 e CC81, Latch; **scritti CC86 e CC87**, Momentary |
 
-`Asgn Src S1/S2`, `Breath` e `Bite` sono su System: valgono i valori di sistema.
-Portarli su Scene cambierebbe i comandi in tutte le altre scene, quindi sono
-rimasti su System.
+**Decisione di Nic, 02/01/2027:** S1 e S2 si impostano nelle scene create dalla
+skill, non nel sistema. Per questo `Asgn Src S1/S2` (sistema, `00 00 00 7A`) è
+stato portato da System a **Scene**, con il sì di Nic: confrontando 768 byte di
+sistema prima e dopo, è cambiato solo quello. S1 e S2, uscita MIDI di sistema,
+restano Off. Effetto sulle altre scene: anche lì S1 e S2 seguono la scena.
 
-**Decisione di Nic, 02/01/2027:** S1 e S2, uscita MIDI, restano **Off** nel
-sistema. Il Mac li aveva portati a CC86 e CC87 lo stesso giorno senza chiedere
-a Nic; su richiesta di Nic li ha rimessi ai valori di prima, riletti identici.
-Conseguenza: con `Asgn Src S1/S2` su System, S1 e S2 non comandano l'app in
-nessuna scena, neanche in quelle che hanno CC86 e CC87. Mute, riallineamento e
-stop si danno dai pulsanti sullo schermo del telefono.
+`Asgn Src Breath` e `Bite` restano su System, dove i valori sono già giusti.
+
+**Non verificato**: che premendo S1 e S2 l'AE-20 trasmetta CC86 e CC87.
 
 ### 3.4 Il motore dell'app sul Mac, senza telefono
 
