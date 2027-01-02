@@ -50,8 +50,6 @@ class MidiEngine(
     @Volatile var connectedName: String? = null
         private set
 
-    /** Nome dello strumento perso a collegamento aperto: se torna, si riapre. */
-    private var daRiprendere: String? = null
     private var inApertura = false
 
     // ------------------------------------------------------------- apertura
@@ -64,6 +62,8 @@ class MidiEngine(
         thread.start()
         handler = Handler(thread.looper)
         manager?.registerDeviceCallback(presenza, handler)
+        // gia' attaccato prima di aprire l'app: il callback non lo annuncia
+        handler.post { manager?.devices?.firstOrNull(::eAE20)?.let(::open) }
     }
 
     /**
@@ -74,16 +74,19 @@ class MidiEngine(
     private val presenza = object : MidiManager.DeviceCallback() {
         override fun onDeviceRemoved(info: MidiDeviceInfo) {
             if (device?.info?.id != info.id) return
-            daRiprendere = connectedName
+            onLog("Scollegato: $connectedName")
             chiudi()
-            onLog("Scollegato: $daRiprendere")
             onScollegato()
         }
 
         override fun onDeviceAdded(info: MidiDeviceInfo) {
-            if (connectedName == null && daRiprendere != null && nome(info) == daRiprendere) open(info)
+            if (eAE20(info)) open(info)
         }
     }
+
+    /** Da solo ci si collega solo all'AE-20; a un altro strumento, col pulsante. */
+    private fun eAE20(info: MidiDeviceInfo): Boolean =
+        info.inputPortCount > 0 && info.outputPortCount > 0 && nome(info).contains("AE-20")
 
     private fun nome(info: MidiDeviceInfo): String =
         info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "MIDI"
@@ -120,6 +123,11 @@ class MidiEngine(
         mm.openDevice(info, { dev ->
             inApertura = false
             if (dev == null) { onLog("Apertura fallita: $name"); return@openDevice }
+            // staccato mentre si apriva: la rimozione e' gia' stata annunciata
+            if (mm.devices.none { it.id == info.id }) {
+                try { dev.close() } catch (_: Exception) {}
+                return@openDevice
+            }
             device = dev
             connectedName = name
             try {

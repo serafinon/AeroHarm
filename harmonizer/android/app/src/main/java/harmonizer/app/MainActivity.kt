@@ -416,7 +416,7 @@ class MainActivity : Activity() {
         sezioneCollega = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(this@MainActivity).apply {
-                text = "Collega l'AE-20 via USB, poi tocca «collega»."
+                text = "Attacca l'AE-20 via USB: si collega da solo. Se non succede, tocca «collega»."
                 setTextColor(Pal.warn); textSize = 14f; setPadding(4, 10, 4, 8)
             })
             addView(testuale("collega") {

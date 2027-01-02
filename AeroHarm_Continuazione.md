@@ -226,6 +226,9 @@ girando il telefono a testa in giù. Difetti trovati e corretti:
 - **Cavo staccato**: l'app restava «collegata», muta e senza il pulsante
   «collega». Ora `MidiEngine` ascolta `DeviceCallback`, spegne le note e si
   ricollega da sola quando torna lo stesso strumento. Provato da Nic.
+- **Collegamento automatico** (richiesta di Nic, 02/01/2027): l'app si collega da
+  sola all'AE-20, sia se lo si attacca ad app aperta sia se è già attaccato
+  all'avvio. «collega» resta come riserva e per altri strumenti MIDI.
 - **Copie dell'app**: ogni attacco del cavo apriva un'altra `MainActivity` (ne
   erano vive tre). Ora `launchMode="singleTask"`; dopo la correzione una sola.
 - **S1 dallo strumento**: l'armonia si spegneva ma il pulsante FX restava
