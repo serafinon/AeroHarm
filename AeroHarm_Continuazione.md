@@ -335,6 +335,8 @@ L'effetto è quello predefinito: armonizzatore a una voce.
 dei 290 preset stanno in `NomiPreset.kt`; quelli delle scene utente l'app li
 chiede all'AE-20 via SysEx (`NomiScene.kt`) quando si collega e mentre si sceglie
 la scena, e li ricorda anche a strumento staccato.
+Provato da Nic con l'AE-20: toccando The Chicken parte il suono Biggie Brass, e
+`U01-07`, mai letto prima dall'app, compare col suo nome.
 
 ---
 
