@@ -236,6 +236,21 @@ girando il telefono a testa in giù. Difetti trovati e corretti:
 Anche il richiamo di scena dalla scaletta funziona: toccando un brano con la
 scena `U03-01` il timbro passa a «Taking Lead».
 
+**Scollegamenti col voicing a molte voci: è il contatto del connettore.** Nic
+vedeva l'AE-20 scollegarsi con molte voci e note basse. Dal Mac, close e spread
+a otto voci con note basse: nessuno scollegamento. Dal telefono appoggiato e non
+toccato, spread a otto voci: nessuno. Dal telefono, senza suonare, muovendo
+piano il connettore: si scollega. Serve un adattatore USB più stabile.
+
+**L'arpeggiatore suona solo a progressione avviata** (BATT. 1 o S2): Nic ha
+confermato il 02/01/2027 che va bene così.
+
+**Volume, lasciato così per decisione di Nic (02/01/2027).** Con «Taking Lead» e
+il modo «movimento minimo» Nic sente la sua nota più bassa delle voci; negli
+altri modi no. Causa non trovata: con le impostazioni predefinite i modi danno
+alle voci lo stesso volume e quasi gli stessi unisoni. Non sono state lette le
+impostazioni dell'armonizzatore sul telefono di Nic.
+
 **Trasposizione.** Gli accordi dell'app valgono in note reali. Durante le prove
 l'AE-20 aveva `System Transpose` +3 (`00 00 00 77` = `43`) e il Do di Nic usciva
 Mi bemolle. Il 02/01/2027 Nic dice di aver cambiato l'accordatura e che il suo Do

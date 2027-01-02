@@ -12,7 +12,7 @@ import java.io.File
  * Il MIDI passa da ponte.swift compilato, il cui percorso e' il primo argomento.
  *
  * Comandi da standard input, uno per riga:
- *   voci N | fisso N | arp | voicing N | muto | batt1 | stop | panic | bpm N
+ *   voci N | fisso N | arp | voicing N [TIPO] [REGISTRO 0-3] | muto | batt1 | stop | panic | bpm N
  *   magmin FONDAMENTALE | conta | scena MSB LSB PC | cc CANALE NUM VAL | fine
  */
 class UscitaMac(private val ponte: java.io.Writer) : MidiOut {
@@ -111,7 +111,9 @@ fun main(args: Array<String>) {
                 "voci" -> harm.applicaFx(FxTipo.HARMONIZER, c.harm.copy(voci = n(1), modo = SelectionMode.VOICE_LEADING), c.arp)
                 "fisso" -> harm.applicaFx(FxTipo.HARMONIZER, c.harm.copy(voci = n(1), modo = SelectionMode.FIXED), c.arp)
                 "arp" -> harm.applicaFx(FxTipo.ARPEGGIATOR, c.harm, c.arp)
-                "voicing" -> harm.applicaFx(FxTipo.VOICING, c.harm, c.arp, c.voicing.copy(voci = n(1)))
+                "voicing" -> harm.applicaFx(FxTipo.VOICING, c.harm, c.arp, c.voicing.copy(voci = n(1),
+                    tipo = p.getOrNull(2)?.let { s -> TipoVoicing.values().first { it.name.equals(s, true) } } ?: c.voicing.tipo,
+                    registro = p.getOrNull(3)?.toInt() ?: c.voicing.registro))
                 "muto" -> harm.setMuted(!harm.muted)
                 "batt1" -> harm.resync(System.nanoTime())
                 "stop" -> harm.stopAll(System.nanoTime())
