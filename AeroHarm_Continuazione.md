@@ -231,7 +231,7 @@ girando il telefono a testa in giù. Difetti trovati e corretti:
 - **S1 dallo strumento**: l'armonia si spegneva ma il pulsante FX restava
   acceso. Ora il pulsante segue lo stato del motore.
 - **S2 dallo strumento**: sullo schermo non si vedeva niente. Ora BATT. 1 si
-  accende finché S2 è premuto.
+  accende finché S2 è premuto. Nic ha visto reagire tutti e due i pulsanti.
 
 ### 3.5 Nuove scene: la skill `nuova-scena`
 
