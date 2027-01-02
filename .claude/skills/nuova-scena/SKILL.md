@@ -15,6 +15,8 @@ controlla impostazioni: tocca solo lo switch fisico `[MIDI CONTROL]`.
   rifiuta quegli indirizzi. Non usare `sysex scrivi` in questa skill.
 - Se `scena stato` segnala un valore di sistema sbagliato, riferirlo a Nic
   dicendo cosa comporta mentre suona, e fermarsi lì: decide Nic.
+- L'avviso di `scena stato` su S1/S2 è atteso: Nic ha deciso il 02/01/2027 di
+  lasciarli Off nel sistema. Non riproporlo.
 - Le scene nuove vanno **sempre nel banco 3**, nella prima posizione vuota. La
   sceglie `scena salva`.
 - **Mai sovrascrivere** una scena esistente. Il programma non ha un'opzione per

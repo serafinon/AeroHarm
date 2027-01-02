@@ -166,8 +166,8 @@ nei menu. La scena va preparata con tutto quello che serve; l'unico comando
 che Nic tocca è lo switch fisico `[MIDI CONTROL]`.
 
 Non tutto sta nella scena: la MIDI Implementation mette alcuni parametri nel
-blocco di sistema, uguale per tutte le scene. Quei valori li scrive il Mac via
-SysEx. Letti dall'AE-20 il 02/01/2027:
+blocco di sistema, uguale per tutte le scene. Quei valori non si toccano senza
+una richiesta di Nic. Letti dall'AE-20 il 02/01/2027:
 
 | Parametro | Indirizzo | Dove sta | Valore |
 |---|---|---|---|
@@ -176,13 +176,19 @@ SysEx. Letti dall'AE-20 il 02/01/2027:
 | `MIDI Speed` / `Hold Mode` | `00 00 00 52` / `53` | sistema | 1 / Off, già così |
 | fiato, uscita MIDI | `00 00 1E 00` | sistema e scena | CC11 e CC2, già così |
 | morso, uscita MIDI | `00 00 20 00` / `21 00` | sistema | Bend Down / Up, già così |
-| S1, S2, uscita MIDI | `00 00 14 00` / `15 00` | sistema | erano Off; **scritti CC86 e CC87**, Momentary |
+| S1, S2, uscita MIDI | `00 00 14 00` / `15 00` | sistema | Off (decisione sotto) |
 | S1, S2, uscita MIDI | `13 00` / `14 00` della scena | scena 101 | erano CC80 e CC81, Latch; **scritti CC86 e CC87**, Momentary |
 
 `Asgn Src S1/S2`, `Breath` e `Bite` sono su System: valgono i valori di sistema.
 Portarli su Scene cambierebbe i comandi in tutte le altre scene, quindi sono
-rimasti su System. **Non verificato**: che i valori di sistema scritti via
-SysEx restino dopo lo spegnimento dell'AE-20.
+rimasti su System.
+
+**Decisione di Nic, 02/01/2027:** S1 e S2, uscita MIDI, restano **Off** nel
+sistema. Il Mac li aveva portati a CC86 e CC87 lo stesso giorno senza chiedere
+a Nic; su richiesta di Nic li ha rimessi ai valori di prima, riletti identici.
+Conseguenza: con `Asgn Src S1/S2` su System, S1 e S2 non comandano l'app in
+nessuna scena, neanche in quelle che hanno CC86 e CC87. Mute, riallineamento e
+stop si danno dai pulsanti sullo schermo del telefono.
 
 ### 3.4 Il motore dell'app sul Mac, senza telefono
 

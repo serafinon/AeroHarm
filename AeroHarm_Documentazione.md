@@ -646,6 +646,10 @@ In `MENU ▸ MIDI`, strato MIDI degli Assign:
 
 In `MENU ▸ System`: `Asgn Src Breath`, `Bite`, `Lever`, `S1/S2` su **System**.
 
+⚠️ Sull'AE-20 di Nic S1 e S2 restano **Off** nell'uscita MIDI (decisione di Nic,
+02/01/2027): non comandano l'app, che si comanda dallo schermo. Dettagli in
+`AeroHarm_Continuazione.md` §3.3.
+
 ⚠️ **Quando le impostazioni diventano effettive** (verificato il 27/11/2026):
 un valore cambiato nel menu vale solo **dopo l'uscita dal menu**; `Tx Channel`
 e lo spegnimento del suono con `MIDI Ctrl Sound = Off` valgono solo **dopo aver
