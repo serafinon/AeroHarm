@@ -32,6 +32,8 @@ class MainActivity : Activity() {
     private lateinit var midi: MidiEngine
     private lateinit var harm: Harmonizer
     private lateinit var setlist: Setlist
+    private lateinit var nomi: NomiScene
+    private var vistaScaletta: SetlistView? = null
 
     private lateinit var contenitore: FrameLayout
     private lateinit var carosello: ChordCarousel
@@ -65,7 +67,13 @@ class MainActivity : Activity() {
         // l'apertura e' asincrona: quello che si manda prima va perso
         midi.onCollegato = { ui.post {
             midi.resetChannels(intArrayOf(1, 2, 3, 4, 5)); harm.riallineaStrumento()
+            for (b in setlist.brani) b.scena?.let { nomi.aggiorna(it) }
         } }
+        nomi = NomiScene(this).apply {
+            chiedi = { midi.inviaGrezzo(it) }
+            onCambia = { ui.post { if (schermata == 3) vistaScaletta?.nomiCambiati() } }
+        }
+        midi.onSysEx = { nomi.ricevi(it) }
         // le note tenute mentre il cavo si stacca non avranno mai il note-off
         midi.onScollegato = { ui.post { harm.panic() } }
         setlist = Setlist.carica(this)
@@ -179,7 +187,7 @@ class MainActivity : Activity() {
         harm.applicaFx(b.fx, b.harmCfg, b.arpCfg, b.voicingCfg)
         if (richiamaScena) b.scena?.let {
             midi.selezionaScena(harm.config.leadChannel, ScenaAE20.MSB, it.lsb(), it.numero)
-            logLine("Scena AE-20: ${it.etichetta()}")
+            logLine("Scena AE-20: ${nomi.conNome(it)}")
             // la scena riporta il suo Mono/Poly: si rimanda quello del brano,
             // ma solo quando l'AE-20 l'ha caricata, altrimenti lo ignora
             harm.riallineaStrumento()
@@ -236,7 +244,7 @@ class MainActivity : Activity() {
     }
 
     private fun costruisciScalettaInterna(): View {
-        val v = SetlistView(this, setlist).apply {
+        val v = SetlistView(this, setlist, nomi).also { vistaScaletta = it }.apply {
             indiceAttivo = branoAttivo
             // niente attesa: si scorre subito verso destra, verso la principale
             onScegli = { i ->

@@ -61,6 +61,7 @@ L'elenco vero è `richiesti` in `harmonizer/mac/scena.swift`.
 | Parametro della scena | Valore | Perché |
 |---|---|---|
 | `Tx Channel` | 16 | le note suonate non fanno scattare le parti 1–5 |
+| trasposizione e ottava della scena | 0 | i fiati Roland traspongono, l'app usa note reali |
 | parte 1 | accesa, tuning 0 | melodia |
 | parti 2–5 | accese, tuning 0, Mono, Legato On, Unison Off | voci; come nella scena 101 |
 | S1 / S2, uscita MIDI | CC86 / CC87, Momentary 0–127 | armonia accesa o spenta / riallineamento |

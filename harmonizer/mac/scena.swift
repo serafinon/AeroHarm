@@ -109,6 +109,8 @@ func posizione(_ b: Int, _ p: Int) -> Int {
 
 /// Quello che l'app chiede alla scena: (descrizione, offset nella scena, byte).
 var richiesti: [(String, Int, [UInt8])] = [
+    // le scene dei fiati Roland traspongono: l'app ragiona in note reali
+    ("trasposizione e ottava della scena a 0", 0x14, [0x40, 0x40]),
     ("Tx Channel 16", 0x60 << 7, [0x0F]), ("Tx Channel 16, secondo blocco", 0x61 << 7, [0x0F]),
     ("S1 uscita MIDI: CC86 Momentary 0-127", 0x13 << 7, [0x55, 0, 0, 0x7F, 0, 0x7F, 1, 0]),
     ("S2 uscita MIDI: CC87 Momentary 0-127", 0x14 << 7, [0x56, 0, 0, 0x7F, 0, 0x7F, 1, 0]),

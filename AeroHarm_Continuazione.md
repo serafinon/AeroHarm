@@ -295,6 +295,46 @@ Scene create:
 |---|---|---|---|
 | 3, 1 | Taking Lead | «Taking Lead», prima della skill (§3.2) | 27/11/2026 |
 | 3, 2 | SimpleSquare App | preset P02, 14 «Simple Square MT», con `scena voci` | 02/01/2027 |
+| 3, 3 | Sine Lead App | preset P02, 9 «Sine Lead KI», con `scena voci` | 02/01/2027 |
+| 3, 4 | Warm Saw App | preset P02, 33 «Warm Saw Lead», con `scena voci` | 02/01/2027 |
+| 3, 5 | Soft Lead App | preset P02, 3 «B Soft Lead», con `scena voci` | 02/01/2027 |
+| 3, 6 | Flute App | preset P05, 16 «Flute», con `scena voci` | 02/01/2027 |
+| 3, 7 | Clarinet App | preset P05, 23 «Clarinet», con `scena voci` | 02/01/2027 |
+| 3, 8 | Trumpet App | preset P06, 1 «Trumpet», con `scena voci` | 02/01/2027 |
+| 3, 9 | Biggie Brass App | preset P06, 10 «Biggie Brass», con `scena voci` | 02/01/2027 |
+| 3, 10 | Mute Trumpet App | preset P06, 4 «Mute Trumpet 2», con `scena voci` | 02/01/2027 |
+
+`prepara` mette a zero anche trasposizione e ottava della scena: i fiati Roland
+traspongono (Clarinet e Trumpet −2), e l'app ragiona in note reali.
+
+### 3.6 La scaletta di prova (02/01/2027)
+
+Su richiesta di Nic: brani jazz e funk, ognuno legato a una scena del banco 3.
+Suoni estratti a sorte fra synth semplici e fiati, più la tromba con sordina
+chiesta da Nic. Stanno nelle preferenze del telefono di Nic, non nell'app.
+
+| Brano | Battute | BPM | Scena |
+|---|---|---|---|
+| The Chicken | 16 | 104 | U03-09 Biggie Brass App |
+| Chameleon | 2 | 98 | U03-04 Warm Saw App |
+| Cantaloupe Island | 16 | 115 | U03-08 Trumpet App |
+| Watermelon Man | 16 | 130 | U03-05 Soft Lead App |
+| Song for My Father | 24 | 127 | U03-07 Clarinet App |
+| So What | 32 | 136 | U03-10 Mute Trumpet App |
+| Autumn Leaves | 32 | 112 | U03-10 Mute Trumpet App |
+| Blue Bossa | 16 | 162 | U03-06 Flute App |
+| Maiden Voyage | 32 | 120 | U03-03 Sine Lead App |
+
+Accordi presi battuta per battuta da pagine pubbliche (guitarcomposerstoolbox.com;
+per The Chicken premierguitar.com e jazz-guitar-licks.com, che concordano). La
+scala su ogni accordo l'ha scelta Claude. I BPM vengono da analisi di incisioni,
+con fonti non sempre concordi; quello di Maiden Voyage (120) non ha fonte.
+L'effetto è quello predefinito: armonizzatore a una voce.
+
+**Nome della scena in scaletta** (richiesta di Nic): `U03-01 (Taking Lead)`. I nomi
+dei 290 preset stanno in `NomiPreset.kt`; quelli delle scene utente l'app li
+chiede all'AE-20 via SysEx (`NomiScene.kt`) quando si collega e mentre si sceglie
+la scena, e li ricorda anche a strumento staccato.
 
 ---
 

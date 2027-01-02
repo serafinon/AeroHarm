@@ -203,7 +203,8 @@ class Setlist(val brani: MutableList<Brano> = mutableListOf()) {
  * BPM e — se impostata — si richiama la scena dell'AE-20: un tocco e hai
  * anche il suono giusto.
  */
-class SetlistView(private val act: Activity, private val setlist: Setlist) {
+class SetlistView(private val act: Activity, private val setlist: Setlist,
+                  private val nomi: NomiScene) {
 
     var indiceAttivo = 0
     var onScegli: ((Int) -> Unit)? = null
@@ -236,6 +237,11 @@ class SetlistView(private val act: Activity, private val setlist: Setlist) {
         refresh()
         return root
     }
+
+    private var aggiornaDialogo: (() -> Unit)? = null
+
+    /** E' arrivato un nome di scena: a dialogo aperto si aggiorna solo quello. */
+    fun nomiCambiati() { aggiornaDialogo?.invoke() ?: refresh() }
 
     fun refresh() {
         contenitore.removeAllViews()
@@ -300,10 +306,10 @@ class SetlistView(private val act: Activity, private val setlist: Setlist) {
                     text = "scena AE-20:  "; setTextColor(Pal.dim); textSize = 12f
                 })
                 addView(TextView(act).apply {
-                    text = b.scena?.etichetta() ?: "nessuna"
+                    text = b.scena?.let { nomi.conNome(it) } ?: "nessuna"
                     setTextColor(if (b.scena != null) Pal.warn else Pal.dim)
                     textSize = 14f; typeface = Typeface.MONOSPACE
-                })
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                 addView(Button(act).apply {
                     text = "imposta"; textSize = 11f
                     setOnClickListener { dialogoScena(b) }
@@ -354,8 +360,13 @@ class SetlistView(private val act: Activity, private val setlist: Setlist) {
             setTextColor(Pal.fg); textSize = 20f; gravity = Gravity.CENTER
             typeface = Typeface.MONOSPACE
         }
-        fun agg() { lbl.text = ScenaAE20(utente, banco, numero).etichetta() }
+        fun mostra() {
+            val s = ScenaAE20(utente, banco, numero)
+            lbl.text = s.etichetta() + "\n" + (nomi.nome(s) ?: "…")
+        }
+        fun agg() { mostra(); nomi.aggiorna(ScenaAE20(utente, banco, numero)) }
         agg()
+        aggiornaDialogo = ::mostra
 
         fun stepper(titolo: String, meno: () -> Unit, piu: () -> Unit) = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -389,6 +400,7 @@ class SetlistView(private val act: Activity, private val setlist: Setlist) {
                 b.scena = null; setlist.salva(act); refresh()
             }
             .setNegativeButton("annulla", null)
+            .setOnDismissListener { aggiornaDialogo = null }
             .show()
     }
 }

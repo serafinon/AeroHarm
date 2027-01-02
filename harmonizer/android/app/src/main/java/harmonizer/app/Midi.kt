@@ -44,6 +44,9 @@ class MidiEngine(
     /** Chiamata quando la porta verso lo strumento e' aperta davvero. */
     var onCollegato: () -> Unit = {}
 
+    /** Un messaggio SysEx completo ricevuto dallo strumento, da F0 a F7. */
+    var onSysEx: (ByteArray) -> Unit = {}
+
     /** Chiamata quando lo strumento sparisce: cavo staccato o AE-20 spento. */
     var onScollegato: () -> Unit = {}
 
@@ -149,6 +152,8 @@ class MidiEngine(
     private inner class Receiver : MidiReceiver() {
         private var status = 0
         private var d1 = -1
+        private val sysex = ByteArray(64)
+        private var nSysex = 0      // 0 = fuori da un SysEx
 
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
             val now = System.nanoTime()
@@ -159,10 +164,25 @@ class MidiEngine(
                 i++
                 if (b >= 0xF8) continue                 // realtime: ignorato
                 if (b >= 0x80) {                        // nuovo status
-                    if (b in 0xF0..0xF7) { status = 0; d1 = -1; continue }
+                    if (b in 0xF0..0xF7) {
+                        if (b == 0xF0) { sysex[0] = msg[i - 1]; nSysex = 1 }
+                        else {
+                            if (b == 0xF7 && nSysex in 1 until sysex.size) {
+                                sysex[nSysex] = msg[i - 1]
+                                onSysEx(sysex.copyOf(nSysex + 1))
+                            }
+                            nSysex = 0
+                        }
+                        status = 0; d1 = -1; continue
+                    }
+                    nSysex = 0
                     status = b; d1 = -1; continue
                 }
-                if (status == 0) continue
+                if (status == 0) {
+                    // un SysEx piu' lungo del buffer non interessa: si scarta
+                    if (nSysex > 0) { if (nSysex < sysex.size) sysex[nSysex] = msg[i - 1]; nSysex++ }
+                    continue
+                }
                 val type = status and 0xF0
                 val ch = (status and 0x0F) + 1
                 when (type) {
@@ -188,6 +208,12 @@ class MidiEngine(
             outBuf[0] = b0.toByte(); outBuf[1] = b1.toByte(); outBuf[2] = b2.toByte()
             try { port.send(outBuf, 0, len) } catch (_: Exception) {}
         }
+    }
+
+    /** Messaggio gia' composto, per le richieste SysEx. */
+    fun inviaGrezzo(m: ByteArray) {
+        val port = toDevice ?: return
+        synchronized(outLock) { try { port.send(m, 0, m.size) } catch (_: Exception) {} }
     }
 
     override fun noteOn(ch: Int, note: Int, vel: Int) =
