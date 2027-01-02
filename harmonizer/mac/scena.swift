@@ -4,6 +4,7 @@ import Foundation
 //   scena stato                      controlla la scena in uso e legge il sistema (non scrive)
 //   scena elenco <banco>             nomi delle 50 scene del banco utente 1-12 (non scrive)
 //   scena prepara                    corregge nella scena in uso i valori che servono all'app
+//   scena voci                       da' alle parti 2-4 suono, EQ ed effetto della parte 1, poi prepara
 //   scena nome <testo>               nome della scena in uso, al massimo 16 caratteri
 //   scena libera                     prima posizione vuota del banco 3 (non scrive)
 //   scena salva                      salva la scena in uso nella prima posizione vuota del banco 3
@@ -180,8 +181,14 @@ func conSistemaFermo(_ f: () -> Void) {
     print("sistema: identico prima e dopo (\(prima.count) byte)")
 }
 func prepara() {
-    let m = mancanti()
-    for (d, o, b) in m { scrivi(IN_USO + o, b); print("  corretto: \(d)") }
+    let m = mancanti(); m.forEach { print("  corretto: \($0.0)") }
+    // mentre carica un suono l'AE-20 puo' rimettere dei valori della parte:
+    // si riscrive e si rilegge dopo una pausa, finche' restano
+    for _ in 0..<4 {
+        for (_, o, b) in mancanti() { scrivi(IN_USO + o, b) }
+        if !simula { usleep(700_000) }
+        if mancanti().isEmpty { break }
+    }
     let r = mancanti(); if !r.isEmpty { esci("non corretti: " + r.map { $0.0 }.joined(separator: ", ")) }
     print("scena in uso «\(nomeDi(IN_USO))»: \(richiesti.count) controlli a posto, \(m.count) corretti")
 }
@@ -198,6 +205,24 @@ func esegui(_ c: [String]) {
         guard c.count == 2, let b = Int(c[1]) else { esci("elenco <banco>") }
         for p in 1...50 { print("banco \(b) pos. \(p): \(nomeDi(posizione(b, p)))") }
     case "prepara": conSistemaFermo(prepara)
+    case "voci":
+        conSistemaFermo {
+            for (b, passo) in [(0x30, 1), (0x40, 1), (0x50, 2)] {
+                let n = blocchi.first { $0.0 == b << 7 }!.1, d = leggi(IN_USO + (b << 7), n)
+                for p in 1...3 {        // la parte 5 non accetta un altro effetto, e l'app non la usa
+                    let a = IN_USO + ((b + p * passo) << 7)
+                    // cambiando il tipo di effetto l'AE-20 ne azzera i valori poco
+                    // dopo: se non coincide si riscrive
+                    for _ in 0..<3 {
+                        scrivi(a, d); if !simula { usleep(150_000) }
+                        if leggi(a, n) == d { break }
+                    }
+                    guard leggi(a, n) == d else { esci("parte \(p + 1) non copiata") }
+                }
+            }
+            print("parti 2-4: stesso suono, EQ ed effetto della parte 1")
+        }
+        prepara()
     case "nome":
         let t = c.dropFirst().joined(separator: " ")
         guard !t.isEmpty, t.utf8.count <= 16, t.utf8.allSatisfy({ (32...126).contains($0) }) else { esci("nome: da 1 a 16 caratteri, senza accenti") }

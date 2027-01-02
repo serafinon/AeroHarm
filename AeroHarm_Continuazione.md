@@ -229,7 +229,7 @@ mai sovrascrivere scene esistenti. Nessuna ricerca per nome: più scene hanno lo
 stesso nome, quindi una scena si indica con banco e posizione.
 
 La skill è `.claude/skills/nuova-scena/SKILL.md` e usa `harmonizer/mac/scena.swift`
-(`stato`, `elenco`, `libera`, `prepara`, `nome`, `salva`, con `--simula` per provare senza
+(`stato`, `elenco`, `libera`, `prepara`, `voci`, `nome`, `salva`, con `--simula` per provare senza
 scrivere). Il programma rifiuta ogni scrittura fuori dalla scena in uso e dalle
 scene utente. `salva` usa la prima posizione vuota del banco 3, cioè una che si chiama
 «INIT SCENE» e ha lo stesso contenuto di un'altra «INIT SCENE» del banco. Il
@@ -237,9 +237,21 @@ programma confronta 1404 byte di sistema prima e dopo ogni scrittura.
 
 Provato il 02/01/2027 in simulazione, leggendo dall'AE-20 la scena preset 200
 «Pipa Tremolo»: 16 valori corretti su 26, salvataggio simulato e riletto
-identico. **Non verificato**: una scena nuova scritta davvero sullo strumento.
+identico. Lo stesso giorno la skill ha scritto la prima scena vera (sotto).
 
-Scene create: 101 «Taking Lead» (banco 03, posizione 1), prima della skill (§3.2).
+`scena voci` dà alle parti 2–4 suono, EQ ed effetto della parte 1: nelle scene
+Roland le parti spente hanno un suono diverso, e le voci non somiglierebbero
+alla melodia. La parte 5 non accetta un altro tipo di effetto (scritto, si
+rilegge quello di prima) e l'app non la usa. Dopo un cambio di suono l'AE-20 può
+rimettere Mono/Poly e Legato della parte: `prepara` riscrive e rilegge dopo una
+pausa.
+
+Scene create:
+
+| Banco, posizione | Nome | Partenza | Data |
+|---|---|---|---|
+| 3, 1 | Taking Lead | «Taking Lead», prima della skill (§3.2) | 27/11/2026 |
+| 3, 2 | SimpleSquare App | preset P02, 14 «Simple Square MT», con `scena voci` | 02/01/2027 |
 
 ---
 

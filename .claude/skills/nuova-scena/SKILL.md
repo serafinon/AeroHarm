@@ -34,7 +34,10 @@ swiftc -O harmonizer/mac/scena.swift -o "$TMPDIR/scena"
 
 1. **Suono.** Chiedere a Nic di richiamare sullo strumento la scena da cui
    partire. `scena stato` mostra il nome della scena in uso e cosa va corretto:
-   confermare con Nic che sia quella giusta.
+   confermare con Nic che sia quella giusta. Se Nic lascia scegliere a Claude,
+   prendere un preset da `AE-20_Scene_List_multi05_W.pdf` e dire quale.
+   Le voci di armonia suonano come la melodia se si usa `scena voci` al posto di
+   `scena prepara`: nelle scene Roland le parti spente hanno un altro suono.
 2. **Nome.** Chiedere a Nic il nome (al massimo 16 caratteri, senza accenti).
    `scena libera` dice in quale posizione del banco 3 finirà la scena.
 3. **Simulare**, senza scrivere sullo strumento:
@@ -77,4 +80,5 @@ L'elenco vero è `richiesti` in `harmonizer/mac/scena.swift`.
   né impostato.
 - Una scena utente resta dopo lo spegnimento solo se scritta **intera**, come fa
   `salva`. Scrivere singoli valori in una scena utente non basta: si perdono.
-- I timbri e i volumi delle parti restano quelli della scena di partenza.
+- Con `prepara` i timbri e i volumi delle parti restano quelli della scena di
+  partenza; con `voci` le parti 2–4 prendono quelli della parte 1.
