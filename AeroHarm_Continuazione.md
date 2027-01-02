@@ -239,7 +239,8 @@ scena `U03-01` il timbro passa a «Taking Lead».
 **Trasposizione.** Gli accordi dell'app valgono in note reali. Durante le prove
 l'AE-20 aveva `System Transpose` +3 (`00 00 00 77` = `43`) e il Do di Nic usciva
 Mi bemolle. Il 02/01/2027 Nic dice di aver cambiato l'accordatura e che il suo Do
-non suona più Mi bemolle: l'app non va adattata. Valore nuovo non riletto.
+non suona più Mi bemolle: l'app non va adattata. Riletto dal
+Mac: `40`, cioè 0.
 
 ### 3.5 Nuove scene: la skill `nuova-scena`
 
