@@ -628,5 +628,26 @@ fun main() {
     check(spia.righe.isEmpty() && spia.appese() == inSuono) { "note toccate: ${spia.righe}" }
     h.onNoteOff(60, NS); check(spia.appese() == 0)
 
+    titolo("arpeggiatore: la nota suonata puo' tacere, ma solo mentre l'arpeggio suona")
+    fun lead(s: Spia) = s.noteAttive[1].orEmpty()
+    spia = Spia(); h = Harmonizer(spia)
+    h.applicaFx(FxTipo.ARPEGGIATOR, HarmonizerCfg(), ArpCfg(mutaMelodia = true))
+    h.onNoteOn(60, 100, NS)
+    check(lead(spia) == listOf(60)) { "a progressione ferma la melodia deve passare" }
+    h.resync(NS); for (ms in 0..400 step 2) h.tick(NS + ms * 1_000_000L)
+    check(lead(spia).isEmpty()) { "avviata la progressione la nota tenuta tace: ${lead(spia)}" }
+    check(spia.righe.any { it.startsWith("on  ch2") }) { "l'arpeggio non suona" }
+    h.onNoteOn(64, 100, 2 * NS); check(lead(spia).isEmpty()) { "nota nuova: deve tacere" }
+    h.setMuted(true); check(lead(spia) == listOf(64)) { "FX muto: la melodia torna ${lead(spia)}" }
+    h.setMuted(false); check(lead(spia).isEmpty()) { "FX acceso: la melodia tace" }
+    h.onNoteOff(60, 2 * NS)
+    h.stopAll(2 * NS); check(lead(spia) == listOf(64)) { "stop: la melodia torna" }
+    h.onNoteOff(64, 2 * NS); check(spia.appese() == 0) { "appese: ${spia.noteAttive}" }
+    // tolta l'opzione, o cambiato effetto, a nota tenuta: la melodia torna
+    h.resync(3 * NS); h.onNoteOn(67, 100, 3 * NS); check(lead(spia).isEmpty())
+    h.applicaFx(FxTipo.ARPEGGIATOR, HarmonizerCfg(), ArpCfg())
+    check(lead(spia) == listOf(67)) { "opzione tolta: ${lead(spia)}" }
+    h.onNoteOff(67, 3 * NS); check(spia.appese() == 0) { "appese: ${spia.noteAttive}" }
+
     println("\nTUTTO OK")
 }

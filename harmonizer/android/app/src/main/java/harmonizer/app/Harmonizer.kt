@@ -101,6 +101,13 @@ class Harmonizer(
     private var arpSeqNota = -1
     private var arpSeqPasso = -2
 
+    // ---- melodia: puo' tacere mentre suona l'arpeggio ----
+    private val melodiaLock = Any()
+    /** Note tenute dal musicista, e quali di queste suonano sul canale 1. */
+    private val leadTenuta = BooleanArray(128)
+    private val leadInSuono = BooleanArray(128)
+    private var leadZitta = false
+
     // ---- stato del voicing ----
     private val voicer = Voicer()
     /** Nota in suono per ogni posizione strutturale del voicing, -1 se tace. */
@@ -133,8 +140,11 @@ class Harmonizer(
         val t0 = System.nanoTime()
         messagesIn++
 
-        garantisciFiato(config.leadChannel, 100, now)
-        out.noteOn(config.leadChannel, note, vel)
+        synchronized(melodiaLock) {
+            leadTenuta[note] = true
+            leadZitta = melodiaMuta()
+            if (!leadZitta) accendiLead(note, vel, now)
+        }
 
         val slot = tracker.open(note, vel)
         when {
@@ -155,7 +165,14 @@ class Harmonizer(
         val t0 = System.nanoTime()
         messagesIn++
 
-        out.noteOff(config.leadChannel, note)
+        synchronized(melodiaLock) {
+            leadTenuta[note] = false
+            // se taceva non c'e' niente da spegnere
+            if (leadInSuono[note] || !melodiaMuta()) {
+                leadInSuono[note] = false
+                out.noteOff(config.leadChannel, note)
+            }
+        }
 
         val slot = tracker.indexOf(note)
         if (slot >= 0) {
@@ -238,6 +255,7 @@ class Harmonizer(
         if (m == muted) return
         muted = m
         if (m) { flushHarmony(); spegniArp(); spegniVoicing() }
+        allineaMelodia(System.nanoTime())
     }
 
     /**
@@ -267,6 +285,7 @@ class Harmonizer(
         lastStepIndex = -1
         arpUltimoStep = Long.MIN_VALUE
         for (s in states) s.reset()
+        allineaMelodia(now)
     }
 
     // ------------------------------------------------------------- effetti
@@ -321,6 +340,7 @@ class Harmonizer(
         arpSeqNota = -1
         arpSeqPasso = -2
         impostaPolifonia(tipo, v)
+        allineaMelodia(System.nanoTime())
     }
 
     /**
@@ -461,6 +481,7 @@ class Harmonizer(
      */
     private fun tickArp(now: Long) {
         val ch = config.voices[0].channel
+        allineaMelodia(now)
 
         // gate: la durata della nota e' l'articolazione, e scade anche a fermo
         if (arpNota >= 0 && now >= arpOffAt) {
@@ -513,6 +534,37 @@ class Harmonizer(
         val step = steps[lastStepIndex.coerceIn(0, steps.size - 1)]
         return if (config.arp.soloAccordo) cache.getAccordo(step.chord)
                else cache.get(step.chord.root, step.scale)
+    }
+
+    /**
+     * La nota suonata tace solo se l'arpeggio al suo posto si sente: a effetto
+     * muto o a progressione ferma passa sempre, altrimenti lo strumento
+     * resterebbe zitto (spec §6.3: ne' mute ne' stop toccano la melodia).
+     */
+    private fun melodiaMuta(): Boolean =
+        config.fx == FxTipo.ARPEGGIATOR && config.arp.mutaMelodia && transport.running && !muted
+
+    private fun accendiLead(note: Int, vel: Int, now: Long) {
+        garantisciFiato(config.leadChannel, 100, now)
+        leadInSuono[note] = true
+        out.noteOn(config.leadChannel, note, vel)
+    }
+
+    /** Se il muto cambia a nota tenuta, la nota si spegne o si riaccende subito. */
+    private fun allineaMelodia(now: Long) = synchronized(melodiaLock) {
+        val muta = melodiaMuta()
+        if (muta == leadZitta) return@synchronized
+        leadZitta = muta
+        if (muta) {
+            for (n in 0..127) if (leadInSuono[n]) {
+                leadInSuono[n] = false
+                out.noteOff(config.leadChannel, n)
+            }
+        } else {
+            // la melodia e' una voce sola: torna l'ultima nota ancora tenuta
+            val n = if (arpSorgente >= 0) arpSorgente else altraTenuta()
+            if (n >= 0 && leadTenuta[n] && !leadInSuono[n]) accendiLead(n, arpVel, now)
+        }
     }
 
     private fun spegniArp() {
@@ -733,6 +785,7 @@ class Harmonizer(
         arpSorgente = -1
         vocLead = -1
         for (i in 0 until tracker.capacity) tracker.close(i)
+        synchronized(melodiaLock) { leadTenuta.fill(false); leadInSuono.fill(false) }
         for (ch in intArrayOf(config.leadChannel, *config.voices.map { it.channel }.toIntArray())) {
             out.cc(ch, 123, 0)
             out.cc(ch, 121, 0)

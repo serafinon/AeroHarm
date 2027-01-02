@@ -237,6 +237,12 @@ class FxView(private val act: Activity) {
             arpCfg.soloAccordo = i == 0; onCambia?.invoke()
         }.vista)
 
+        col.addView(etichetta("LA NOTA CHE SUONI — insieme all'arpeggio"))
+        col.addView(Griglia(listOf("si sente", "muta"), 2,
+            if (arpCfg.mutaMelodia) 1 else 0) { i ->
+            arpCfg.mutaMelodia = i == 1; onCambia?.invoke()
+        }.vista)
+
         col.addView(etichetta("GATE — durata della nota nello step"))
         col.addView(Griglia(GATE_AMMESSI.map { "$it%" }, 4,
             indicePiuVicino(GATE_AMMESSI, arpCfg.gate)) { i ->
@@ -254,7 +260,7 @@ class FxView(private val act: Activity) {
                    "corrente della progressione: segue l'armonia da solo. Sta sulla " +
                    "griglia del transport, quindi BATT. 1 lo riallinea, STOP lo ferma, " +
                    "e FX lo silenzia lasciando scorrere la progressione. A transport " +
-                   "fermo tace: la melodia passa comunque."
+                   "fermo tace: la melodia passa comunque, anche se l'hai messa muta."
             setTextColor(Pal.dim); textSize = 12f
             setPadding(4, (18 * d.density).toInt(), 4, 0)
         })

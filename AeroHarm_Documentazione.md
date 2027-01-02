@@ -948,6 +948,13 @@ e a scegliere è l'ordine dei messaggi.
 **Priorità all'ultima nota.** L'arpeggio parte dall'ultima nota ricevuta; al suo
 note-off passa a un'altra nota ancora tenuta, se c'è, altrimenti tace.
 
+**La nota che suoni: «si sente» o «muta»** (richiesta di Nic, 02/01/2027).
+Parametro del brano, `ArpCfg.mutaMelodia`; in partenza la nota si sente. Con
+«muta» la nota suonata tace **solo mentre l'arpeggio suona**: a progressione
+ferma o con FX muto passa comunque, perché né il mute né lo stop toccano la
+melodia (§6.3) e altrimenti lo strumento resterebbe zitto. Se lo stato cambia a
+nota tenuta, la nota si spegne o torna subito. Verificato su JVM con `DemoFx`.
+
 ### 14.4 Il clock
 
 L'armonizzatore si accontentava del tick dell'interfaccia a 40 ms: doveva solo

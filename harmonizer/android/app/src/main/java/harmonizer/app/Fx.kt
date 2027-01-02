@@ -195,7 +195,9 @@ data class ArpCfg(
     /** Ritardo degli step dispari, in percentuale dello step. */
     var swing: Int = 0,
     /** Note dell'accordo (vero arpeggio) oppure tutta la scala del passo. */
-    var soloAccordo: Boolean = true
+    var soloAccordo: Boolean = true,
+    /** La nota suonata tace mentre l'arpeggio suona. Mai a effetto muto o fermo. */
+    var mutaMelodia: Boolean = false
 ) {
     fun normalizza() {
         if (notePerQuarto !in Suddivisioni.VALORI) notePerQuarto = 2
@@ -204,7 +206,7 @@ data class ArpCfg(
         swing = swing.coerceIn(0, 50)
     }
 
-    fun copia(): ArpCfg = ArpCfg(pattern, notePerQuarto, ottave, gate, swing, soloAccordo)
+    fun copia(): ArpCfg = ArpCfg(pattern, notePerQuarto, ottave, gate, swing, soloAccordo, mutaMelodia)
 }
 
 /**

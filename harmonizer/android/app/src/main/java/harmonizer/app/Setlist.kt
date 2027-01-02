@@ -128,7 +128,7 @@ class Setlist(val brani: MutableList<Brano> = mutableListOf()) {
             return c
         }
 
-        /** "pattern,notePerQuarto,ottave,gate,swing,soloAccordo" */
+        /** "pattern,notePerQuarto,ottave,gate,swing,soloAccordo,mutaMelodia"; l'ultimo puo' mancare */
         private fun leggiArp(t: String?): ArpCfg {
             val c = ArpCfg()
             if (t.isNullOrBlank()) return c
@@ -140,6 +140,7 @@ class Setlist(val brani: MutableList<Brano> = mutableListOf()) {
                 c.gate = q[3].toInt()
                 c.swing = q[4].toInt()
                 c.soloAccordo = q[5] == "1"
+                c.mutaMelodia = q.getOrNull(6) == "1"
             } catch (_: Exception) { }
             c.normalizza()
             return c
@@ -184,7 +185,8 @@ class Setlist(val brani: MutableList<Brano> = mutableListOf()) {
             sb.append("\u00a6").append(b.arpCfg.pattern.name).append(",")
                 .append(b.arpCfg.notePerQuarto).append(",").append(b.arpCfg.ottave).append(",")
                 .append(b.arpCfg.gate).append(",").append(b.arpCfg.swing).append(",")
-                .append(if (b.arpCfg.soloAccordo) "1" else "0")
+                .append(if (b.arpCfg.soloAccordo) "1" else "0").append(",")
+                .append(if (b.arpCfg.mutaMelodia) "1" else "0")
             sb.append("\u00a6").append(b.voicingCfg.tipo.name).append(",")
                 .append(b.voicingCfg.voci).append(",").append(b.voicingCfg.apertura).append(",")
                 .append(b.voicingCfg.registro).append(",").append(b.voicingCfg.passaggio.name)
