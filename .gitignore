@@ -16,3 +16,4 @@ harmonizer/out*/
 # Eseguibili degli script di prova dal Mac (swiftc -o)
 harmonizer/mac/*
 !harmonizer/mac/*.swift
+!harmonizer/mac/*.kt
