@@ -281,7 +281,8 @@ Scene create:
 
 ## 4. I test e cosa fare di ogni esito
 
-Aprire l'app, `test` → `avvia`. Sette domande sì/no. Sotto, per ciascuna, cosa
+Il pulsante `test` è nascosto (decisione di Nic, 02/01/2027): per rifare le prove
+mettere `MOSTRA_TEST = true` in `MainActivity.kt`. Aprire l'app, `test` → `avvia`. Sette domande sì/no. Sotto, per ciascuna, cosa
 cambiare nel codice a seconda della risposta.
 
 ### 4.0 Esiti delle prove del 27/11/2026
@@ -569,9 +570,8 @@ li deve conoscere.
   fasce disgiunte non si incrociano. Se invece si sovrappongono di proposito,
   due voci possono capitare sullo stesso grado: ognuna decide da sé, non c'è
   una scelta coordinata.
-- Il pulsante `test` e quello `fx` convivono nella riga di navigazione. Finiti i
-  test di connessione, togliere la voce `test` da `MainActivity.buildPrincipale`
-  e restano tre pulsanti come prima.
+- Il pulsante `test` è nascosto dal 02/01/2027 (`MOSTRA_TEST` in
+  `MainActivity.kt`): con lui spariscono procedura guidata, monitor MIDI e panic.
 - La scaletta non ha import/export: vive solo nelle preferenze del telefono.
 - Nella striscia qualità del selettore, `triade` viene prima di `7`: in contesto
   jazz converrebbe l'ordine inverso (`ChordPicker.qualitaDisponibili`).

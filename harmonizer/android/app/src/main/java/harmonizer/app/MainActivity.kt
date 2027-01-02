@@ -23,6 +23,10 @@ import android.view.WindowManager
 import android.widget.*
 import harmonizer.core.*
 
+/** Procedura guidata e monitor MIDI: nascosti per scelta di Nic (02/01/2027).
+ *  A true ricompare il pulsante «test» nella schermata principale. */
+private const val MOSTRA_TEST = false
+
 class MainActivity : Activity() {
 
     private lateinit var midi: MidiEngine
@@ -391,7 +395,7 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { rightMargin = gap / 2 })
             addView(testuale("progressione") { mostraProgressione() },
                 LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { rightMargin = gap / 2 })
-            addView(testuale("test") { mostraTest() },
+            if (MOSTRA_TEST) addView(testuale("test") { mostraTest() },
                 LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { rightMargin = gap / 2 })
             addView(testuale("fx") { mostraFx() },
                 LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
