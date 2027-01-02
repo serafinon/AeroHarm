@@ -210,6 +210,7 @@ Esiti del 02/01/2027, scena banco 3 posizione 1, `MIDI Ctrl Sound` Off:
 | richiamo di scena | Bank Select e Program Change funzionano sul canale 1. Richiamare la scena già in uso non la ricarica |
 | Mono/Poly dopo il richiamo | **difetto trovato e corretto**: l'AE-20 ignora un `CC127` attaccato al Program Change, quindi la quarta voce si perdeva. Con 20 ms di attesa lo prende, rientrando da cinque scene diverse. L'app ora aspetta 150 ms (`ATTESA_SCENA_MS`) |
 | S1 | l'armonia sparisce e ritorna; la melodia resta |
+| S2 tenuto premuto | la progressione si ferma; la melodia e l'armonia suonano ancora |
 | S2 | la progressione parte dalla battuta 1 e l'armonia di una nota tenuta cambia con l'accordo (maggiore / minore). Con la progressione predefinita, tutta in Do maggiore, il cambio non si sente |
 | parte spenta | `CC127` a una parte spenta non ha effetto: le scene per l'app devono avere le parti accese |
 
