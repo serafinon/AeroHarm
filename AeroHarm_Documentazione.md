@@ -711,7 +711,7 @@ Alla fine l'app stampa nel monitor la configurazione ricavata.
 
 **Prove del 27/11/2026**, fatte dal Mac con gli stessi messaggi
 (`AeroHarm_Continuazione.md` §4.0): test 1b sì, test 2 solo con CC2, test 3
-canali 1–4 sì e canale 5 no, test 4 non deciso, test 5 sì, test 6 sei note
+canali 1–4 sì e canale 5 no, test 4 sì (02/01/2027), test 5 sì, test 6 sei note
 sì.
 
 **Corretta il 29/12/2026**, perché con l'AE-20 dava risposte false. I test 1a,
@@ -737,9 +737,9 @@ con armonizzatore configurabile, arpeggiatore e voicer, verificati su JVM
 quattro incognite, la taratura di `maxVoices`, e la scelta fra legato e bend.
 
 Il 27/11/2026 le prove dal Mac hanno chiuso il test 1 (topologia valida), il
-test 2 (serve CC2) e il test 3 (canali 1–4). Restano aperti: il test 4 (legato
-o bend), la polifonia oltre sei note, la prova dell'app sul telefono con lo
-strumento. Le modifiche richieste dagli esiti sono nel codice dal 29/12/2026:
+test 2 (serve CC2) e il test 3 (canali 1–4). Il 02/01/2027 si è
+chiuso il test 4 (legato, niente bend) e hanno suonato insieme otto voci più la
+melodia. Resta aperta la prova dell'app sul telefono con lo strumento. Le modifiche richieste dagli esiti sono nel codice dal 29/12/2026:
 fiato alla melodia, voci sui canali 2–4, `CC126` con valore 1, procedura guidata.
 
 **Non implementato per scelta**: pilotaggio SysEx dell'armonia nativa (§1),

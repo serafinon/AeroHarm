@@ -270,7 +270,7 @@ contro-prova dove indicato.
 | 1 — `MIDI Ctrl Sound` | Con **Off** effettivo (§3.1) l'AE-20 suonato a fiato è muto, e le note mandate dal Mac sul canale 1 si sentono. **"Off" è un local off: topologia §3 della documentazione valida.** | Off letto via SysEx (`00`); a fiato muto; nota dal Mac udita. |
 | 2 — espressione | Il motore suona una nota ricevuta via MIDI **solo se preceduta da CC2**. Nota nuda: no. Con CC11 = 100: no. Con CC2 = 100: sì. | Tre prove con `MIDI Ctrl Sound` On. |
 | 3 — canali e parti | I canali **1, 2, 3, 4** suonano, il **canale 5 no**. Il canale 3 suona la parte 3. | Parte 3 spenta via SysEx: il canale 3 tace; riaccesa: suona. Le parti 2 e 5 hanno gli stessi parametri (99 byte letti via SysEx): il silenzio del canale 5 non dipende dalla parte 5. La corrispondenza canale *n* → parte *n* è verificata solo per la parte 3. |
-| 4 — legato | **Non deciso.** Con il timbro della parte 2 Nic non sente differenze fra `Legato Switch` On e Off. | Va rifatto con un timbro con attacco riconoscibile sulla parte 2. |
+| 4 — legato | **Sì** (02/01/2027): con `Legato Switch` On l'armonia di una nota tenuta cambia nota senza riattaccare. | Suono di clavicembalo (preset P09, 14) sulle parti 1–4, accordo che alterna maggiore e minore. Legato On: Nic non risente il pizzico; Off, sola differenza: lo risente. Con «Taking Lead» e con l'onda quadra la differenza non si sente. |
 | 5 — polifonia su una parte | `CC127` mette la parte in poly: quattro note insieme sulla parte 2 si sentono. **`CC126` rimette la parte in mono solo con valore 1; con valore 0 l'AE-20 lo ignora.** | Il parametro `Mono/Poly` della parte 2 (`01 00 31 24`) letto via SysEx dopo ogni messaggio, due volte: CC126=0 → resta `01` (Poly); CC126=1 → `00` (Mono); CC127 → `01`. A orecchio: con CC127 accordo, con CC126=1 una nota sola. |
 | 6 — voci del voicer | **Sei** note sulle parti 2–4, due per parte, suonano insieme. otto voci più la melodia provate il 02/01/2027. | Otto note insieme non si contano a orecchio: le note sono entrate una al secondo e nessuna è sparita. |
 
@@ -388,9 +388,9 @@ Due note sovrapposte sulla parte di armonia: si sente un nuovo attacco?
 | **no**, cambia solo l'intonazione | Nessuna modifica: `Harmonizer.tick()` già manda la nuova nota prima del note-off. |
 | **sì**, riattacca | Implementare la via a pitch bend: §4.2. |
 
-**Esito 27/11/2026: non deciso.** Con il timbro della parte 2 della scena
-utente 101 non si sente differenza fra legato acceso e spento. Rifare con un
-timbro con attacco riconoscibile sulla parte 2, scelto da Nic.
+**Esito 02/01/2027: sì.** Con `Legato Switch` On il cambio di nota non riattacca;
+con Off riattacca (§4.0). La scena deve avere `Legato Switch` On sulle parti 2–4,
+e la skill `nuova-scena` lo imposta.
 
 ### 4.2 Se il legato riattacca — implementare il bend
 
