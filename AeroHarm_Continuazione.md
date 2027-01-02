@@ -99,6 +99,7 @@ for f in prova ascolta sysex copia cc; do swiftc -O $f.swift -o $f; done
 | `sysex scrivi <a b c d> <valori>` | Scrive un parametro con un DT1. Scritto nella scena in uso (`01 00 …`), non cambia la scena salvata. |
 | `copia <hi> <lo> [verifica]` | Copia la scena in uso nella scena utente all'indirizzo `<hi> <lo> 00 00`, blocco per blocco (56 blocchi, 3317 byte). Con `verifica` non scrive: rilegge le due scene e conta le differenze. |
 | `cc <ch> <cc> <valore>` | Manda un solo Control Change. |
+| `scena <comando>` | Prepara e salva una scena per l'app, senza toccare il sistema (§3.5). |
 
 Indirizzo di una scena utente: scena n (1–600) → `40 + (n−1)/128`, `(n−1) mod 128`.
 Esempio: la scena utente 101 (banco 03, posizione 1) sta a `40 64 00 00`.
@@ -189,6 +190,24 @@ Telefono e Mac non possono stare collegati insieme all'AE-20.
 `harmonizer/mac/DalVivo.kt` fa girare sul Mac il motore vero dell'app collegato
 allo strumento e registra tutti i messaggi. Non prova USB di Android,
 interfaccia, rotazione e latenza.
+
+### 3.5 Nuove scene: la skill `nuova-scena`
+
+**Decisione di Nic, 02/01/2027:** le impostazioni che servono all'app valgono
+per tutte le scene che verranno create; le crea una skill, che **non tocca le
+impostazioni di sistema** dell'AE-20.
+
+La skill è `.claude/skills/nuova-scena/SKILL.md` e usa `harmonizer/mac/scena.swift`
+(`stato`, `elenco`, `prepara`, `nome`, `salva`, con `--simula` per provare senza
+scrivere). Il programma rifiuta ogni scrittura fuori dalla scena in uso e dalle
+scene utente, non sovrascrive una posizione occupata senza `--sovrascrivi` e
+confronta 1404 byte di sistema prima e dopo ogni scrittura.
+
+Provato il 02/01/2027 in simulazione, leggendo dall'AE-20 la scena preset 200
+«Pipa Tremolo»: 16 valori corretti su 26, salvataggio simulato e riletto
+identico. **Non verificato**: una scena nuova scritta davvero sullo strumento.
+
+Scene create: 101 «Taking Lead» (banco 03, posizione 1), prima della skill (§3.2).
 
 ---
 
