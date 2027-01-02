@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var lblStato: TextView
     private lateinit var lblBrano: TextView
     private lateinit var btnArmonia: SymbolButton
+    private lateinit var btnBatt: SymbolButton
     private lateinit var btnBpm: SymbolButton
     private lateinit var lblDomanda: TextView
     private lateinit var rigaRisposte: View
@@ -426,7 +427,7 @@ class MainActivity : Activity() {
             testoSotto = "FX"
             onTap = { harm.setMuted(!harm.muted); aggiornaArmonia() }
         }
-        val btnBatt = SymbolButton(this, SymbolButton.Sym.BATTUTA_1, "S2").apply {
+        btnBatt = SymbolButton(this, SymbolButton.Sym.BATTUTA_1, "S2").apply {
             testoSotto = "BATT. 1"
             onTap = { harm.resync(System.nanoTime()) }
         }
@@ -627,9 +628,18 @@ class MainActivity : Activity() {
             0xE0 -> harm.onPitchBend(e.d1 or (e.d2 shl 7))
             0xD0 -> harm.onAftertouch(e.d1)
         }
+        if (e.status == 0xB0 && e.d1 == harm.config.ccResync) mostraS2(e.d2 >= 64)
         if (monitorAttivo && schermata == 4) ui.post {
             logLine("ch%-2d %02X %3d %3d".format(e.ch, e.status, e.d1, e.d2))
         }
+    }
+
+    /** S2 premuto sullo strumento: il pulsante BATT. 1 resta acceso finche' lo si
+     *  tiene, e almeno un istante se il tocco e' breve. */
+    private fun mostraS2(giu: Boolean) {
+        ui.postDelayed({
+            if (::btnBatt.isInitialized) btnBatt.premutoSulloStrumento = giu
+        }, if (giu) 0L else 200L)
     }
 
     private fun tickLoop() {

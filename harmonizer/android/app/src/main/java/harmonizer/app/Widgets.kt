@@ -18,6 +18,10 @@ class SymbolButton(ctx: Context, private val simbolo: Sym, private val tag: Stri
     var attivo = false
         set(v) { field = v; invalidate() }
 
+    /** Il controllo fisico corrispondente e' premuto sullo strumento. */
+    var premutoSulloStrumento = false
+        set(v) { field = v; invalidate() }
+
     var testoSotto: String? = null
     var onTap: (() -> Unit)? = null
 
@@ -33,7 +37,7 @@ class SymbolButton(ctx: Context, private val simbolo: Sym, private val tag: Stri
         rr.set(0f, 0f, w, h)
         p.style = Paint.Style.FILL
         p.color = when {
-            premuto -> Pal.surf2
+            premuto || premutoSulloStrumento -> Pal.surf2
             simbolo == Sym.STOP -> Color.parseColor("#241618")
             attivo -> Pal.surf2
             else -> Pal.surf
@@ -44,7 +48,7 @@ class SymbolButton(ctx: Context, private val simbolo: Sym, private val tag: Stri
         p.strokeWidth = 3f
         p.color = when {
             simbolo == Sym.STOP -> Color.parseColor("#8A3A3A")
-            attivo -> Pal.acc
+            attivo || premutoSulloStrumento -> Pal.acc
             else -> Pal.rule
         }
         c.drawRoundRect(rr, r, r, p)
@@ -62,7 +66,7 @@ class SymbolButton(ctx: Context, private val simbolo: Sym, private val tag: Stri
         }
 
         testoSotto?.let {
-            p.color = if (attivo) Pal.acc else Pal.dim
+            p.color = if (attivo || premutoSulloStrumento) Pal.acc else Pal.dim
             p.textAlign = Paint.Align.CENTER
             p.textSize = if (simbolo == Sym.TAP) min(w * 0.075f, h * 0.16f)
                          else min(w, h) * 0.13f

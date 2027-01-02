@@ -230,6 +230,8 @@ girando il telefono a testa in giù. Difetti trovati e corretti:
   erano vive tre). Ora `launchMode="singleTask"`; dopo la correzione una sola.
 - **S1 dallo strumento**: l'armonia si spegneva ma il pulsante FX restava
   acceso. Ora il pulsante segue lo stato del motore.
+- **S2 dallo strumento**: sullo schermo non si vedeva niente. Ora BATT. 1 si
+  accende finché S2 è premuto.
 
 ### 3.5 Nuove scene: la skill `nuova-scena`
 
