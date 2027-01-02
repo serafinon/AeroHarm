@@ -181,7 +181,7 @@ una richiesta di Nic. Letti dall'AE-20 il 02/01/2027:
 
 **Decisione di Nic, 02/01/2027:** S1 e S2 si impostano nelle scene create dalla
 skill, non nel sistema. Per questo `Asgn Src S1/S2` (sistema, `00 00 00 7A`) è
-stato portato da System a **Scene**, con il sì di Nic: confrontando 768 byte di
+stato portato da System a **Scene**, con il sì di Nic: confrontando 764 byte di
 sistema prima e dopo, è cambiato solo quello. S1 e S2, uscita MIDI di sistema,
 restano Off. Effetto sulle altre scene: anche lì S1 e S2 seguono la scena.
 
