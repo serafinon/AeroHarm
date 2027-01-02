@@ -953,7 +953,8 @@ Parametro del brano, `ArpCfg.mutaMelodia`; in partenza la nota si sente. Con
 «muta» la nota suonata tace **solo mentre l'arpeggio suona**: a progressione
 ferma o con FX muto passa comunque, perché né il mute né lo stop toccano la
 melodia (§6.3) e altrimenti lo strumento resterebbe zitto. Se lo stato cambia a
-nota tenuta, la nota si spegne o torna subito. Verificato su JVM con `DemoFx`.
+nota tenuta, la nota si spegne o torna subito. Verificato su JVM con `DemoFx`
+e con l'AE-20: con «muta» Nic sente solo l'arpeggio.
 
 ### 14.4 Il clock
 

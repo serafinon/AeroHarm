@@ -229,6 +229,7 @@ girando il telefono a testa in giù. Difetti trovati e corretti:
 - **Collegamento automatico** (richiesta di Nic, 02/01/2027): l'app si collega da
   sola all'AE-20, sia se lo si attacca ad app aperta sia se è già attaccato
   all'avvio. «collega» resta come riserva e per altri strumenti MIDI.
+  Nic ha visto il collegamento automatico attaccando l'AE-20.
 - **Copie dell'app**: ogni attacco del cavo apriva un'altra `MainActivity` (ne
   erano vive tre). Ora `launchMode="singleTask"`; dopo la correzione una sola.
 - **S1 dallo strumento**: l'armonia si spegneva ma il pulsante FX restava
